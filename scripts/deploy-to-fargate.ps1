@@ -149,6 +149,57 @@ function Set-ContainerEnvironment {
     $Container | Add-Member -NotePropertyName environment -NotePropertyValue @($kept) -Force
 }
 
+function Get-AppPlatformStackName {
+    param([string]$EnvName)
+
+    $label = $EnvName.Substring(0, 1).ToUpperInvariant() + $EnvName.Substring(1)
+    return "AppPlatform-$label-WaterFlow"
+}
+
+function Get-IamRoleName {
+    param([string]$RoleArn)
+
+    if ([string]::IsNullOrWhiteSpace($RoleArn)) {
+        return $null
+    }
+    return $RoleArn.Split("/")[-1]
+}
+
+function Test-IamRoleExists {
+    param([string]$RoleName)
+
+    if ([string]::IsNullOrWhiteSpace($RoleName)) {
+        return $false
+    }
+
+    aws iam get-role --role-name $RoleName --query "Role.Arn" --output text 2>$null | Out-Null
+    return $LASTEXITCODE -eq 0
+}
+
+function Get-LiveExecutionRoleArn {
+    param(
+        [string]$StackName,
+        [string]$Region
+    )
+
+    $names = aws cloudformation describe-stack-resources `
+        --region $Region `
+        --stack-name $StackName `
+        --query "StackResources[?ResourceType=='AWS::IAM::Role'].PhysicalResourceId" `
+        --output text
+    if ($LASTEXITCODE -ne 0 -or [string]::IsNullOrWhiteSpace($names) -or $names -eq "None") {
+        return $null
+    }
+
+    $execution = @($names -split "\s+") | Where-Object { $_ -match "ExecutionRole" } | Select-Object -First 1
+    if ([string]::IsNullOrWhiteSpace($execution)) {
+        return $null
+    }
+
+    $account = aws sts get-caller-identity --query Account --output text
+    return "arn:aws:iam::${account}:role/$execution"
+}
+
 $dotenvPath = Join-Path (Split-Path $PSScriptRoot -Parent) "http\.env"
 if ([string]::IsNullOrWhiteSpace($SeedOperatorEmail)) {
     $SeedOperatorEmail = Read-DotEnvValue -Path $dotenvPath -Name "AWS_OPERATOR_EMAIL"
@@ -171,15 +222,22 @@ if ($LASTEXITCODE -ne 0 -or [string]::IsNullOrWhiteSpace($account)) {
 }
 
 $image = "$account.dkr.ecr.$Region.amazonaws.com/${EcrRepository}:$ImageTag"
+$stackName = Get-AppPlatformStackName -EnvName $Env
+$missingEnv = "Service $service is not active on cluster $cluster. Recreate the stack first: from app-platform, .\scripts\deploy-env.ps1 -Env $Env -App WaterFlow"
 
-$taskDefArn = aws ecs describe-services `
+$serviceJson = aws ecs describe-services `
     --region $Region `
     --cluster $cluster `
     --services $service `
-    --query "services[0].taskDefinition" `
-    --output text
-if ($LASTEXITCODE -ne 0 -or $taskDefArn -eq "None" -or [string]::IsNullOrWhiteSpace($taskDefArn)) {
-    throw "Service $service was not found on cluster $cluster. Create the env first (app-platform deploy-env.ps1)."
+    --output json | ConvertFrom-Json
+if ($LASTEXITCODE -ne 0) {
+    throw $missingEnv
+}
+
+$ecsService = @($serviceJson.services) | Where-Object { $_.status -eq "ACTIVE" } | Select-Object -First 1
+$taskDefArn = $ecsService.taskDefinition
+if (-not $ecsService -or [string]::IsNullOrWhiteSpace($taskDefArn) -or $taskDefArn -eq "None") {
+    throw $missingEnv
 }
 
 $td = aws ecs describe-task-definition `
@@ -214,8 +272,19 @@ foreach ($name in @(
 }
 
 $executionRoleArn = $td.executionRoleArn
-if ($executionRoleArn) {
-    $roleName = $executionRoleArn.Split("/")[-1]
+$roleName = Get-IamRoleName $executionRoleArn
+if (-not (Test-IamRoleExists $roleName)) {
+    Write-Host "Task definition execution role $roleName is missing; using the live CloudFormation role"
+    $liveRoleArn = Get-LiveExecutionRoleArn -StackName $stackName -Region $Region
+    $liveRoleName = Get-IamRoleName $liveRoleArn
+    if (-not (Test-IamRoleExists $liveRoleName)) {
+        throw "Execution role for $service no longer exists. Recreate the stack first: from app-platform, .\scripts\deploy-env.ps1 -Env $Env -App WaterFlow"
+    }
+    $td | Add-Member -NotePropertyName executionRoleArn -NotePropertyValue $liveRoleArn -Force
+    $roleName = $liveRoleName
+}
+
+if ($roleName) {
     Write-Host "Ensuring $roleName can pull from ECR"
     aws iam attach-role-policy `
         --role-name $roleName `
