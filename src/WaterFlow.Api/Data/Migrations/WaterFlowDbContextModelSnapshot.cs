@@ -154,6 +154,123 @@ namespace WaterFlow.Api.Data.Migrations
                     b.ToTable("AspNetUserTokens", (string)null);
                 });
 
+            modelBuilder.Entity("WaterFlow.Api.Data.Account", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<string>("AccountNumber")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("AccountType")
+                        .HasColumnType("text");
+
+                    b.Property<string>("BillingPreference")
+                        .HasColumnType("text");
+
+                    b.Property<DateOnly?>("ClosedDate")
+                        .HasColumnType("date");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Email")
+                        .HasColumnType("text");
+
+                    b.Property<string>("MailingAddress")
+                        .HasColumnType("text");
+
+                    b.Property<string>("MailingCity")
+                        .HasColumnType("text");
+
+                    b.Property<string>("MailingState")
+                        .HasColumnType("text");
+
+                    b.Property<string>("MailingZip")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<DateOnly?>("OpenedDate")
+                        .HasColumnType("date");
+
+                    b.Property<string>("Phone")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId", "AccountNumber")
+                        .IsUnique();
+
+                    b.ToTable("Accounts");
+                });
+
+            modelBuilder.Entity("WaterFlow.Api.Data.AccountService", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<long>("AccountId")
+                        .HasColumnType("bigint");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset?>("EndAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<decimal?>("EndReading")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)");
+
+                    b.Property<string>("Notes")
+                        .HasColumnType("text");
+
+                    b.Property<long>("ServiceLocationId")
+                        .HasColumnType("bigint");
+
+                    b.Property<DateTimeOffset>("StartAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<decimal?>("StartReading")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AccountId");
+
+                    b.HasIndex("ServiceLocationId")
+                        .IsUnique()
+                        .HasFilter("\"EndAt\" IS NULL");
+
+                    b.HasIndex("TenantId");
+
+                    b.ToTable("AccountServices");
+                });
+
             modelBuilder.Entity("WaterFlow.Api.Data.Membership", b =>
                 {
                     b.Property<Guid>("Id")
@@ -182,6 +299,121 @@ namespace WaterFlow.Api.Data.Migrations
                     b.ToTable("Memberships");
                 });
 
+            modelBuilder.Entity("WaterFlow.Api.Data.Meter", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Make")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("Model")
+                        .HasColumnType("text");
+
+                    b.Property<decimal?>("Multiplier")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)");
+
+                    b.Property<DateOnly?>("PurchaseDate")
+                        .HasColumnType("date");
+
+                    b.Property<int?>("RegisterDigits")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("SerialNo")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("SerialNoNormalized")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("Size")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Type")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Unit")
+                        .HasColumnType("text");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId", "Make", "SerialNoNormalized")
+                        .IsUnique();
+
+                    b.ToTable("Meters");
+                });
+
+            modelBuilder.Entity("WaterFlow.Api.Data.MeterInstallation", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset?>("EndAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<decimal?>("FinalReading")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)");
+
+                    b.Property<decimal?>("InstallReading")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)");
+
+                    b.Property<long>("MeterId")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("Notes")
+                        .HasColumnType("text");
+
+                    b.Property<long>("ServiceLocationId")
+                        .HasColumnType("bigint");
+
+                    b.Property<DateTimeOffset>("StartAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("MeterId")
+                        .IsUnique()
+                        .HasFilter("\"EndAt\" IS NULL");
+
+                    b.HasIndex("ServiceLocationId")
+                        .IsUnique()
+                        .HasFilter("\"EndAt\" IS NULL");
+
+                    b.HasIndex("TenantId");
+
+                    b.ToTable("MeterInstallations");
+                });
+
             modelBuilder.Entity("WaterFlow.Api.Data.PlatformAdmin", b =>
                 {
                     b.Property<string>("UserId")
@@ -190,6 +422,280 @@ namespace WaterFlow.Api.Data.Migrations
                     b.HasKey("UserId");
 
                     b.ToTable("PlatformAdmins");
+                });
+
+            modelBuilder.Entity("WaterFlow.Api.Data.Radio", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("DevEui")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character(16)")
+                        .IsFixedLength();
+
+                    b.Property<string>("DeviceClass")
+                        .HasColumnType("text");
+
+                    b.Property<string>("IotCoreDeviceId")
+                        .HasColumnType("text");
+
+                    b.Property<string>("JoinEui")
+                        .HasMaxLength(16)
+                        .HasColumnType("character(16)")
+                        .IsFixedLength();
+
+                    b.Property<string>("Make")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Model")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("DevEui")
+                        .IsUnique();
+
+                    b.HasIndex("TenantId");
+
+                    b.ToTable("Radios");
+                });
+
+            modelBuilder.Entity("WaterFlow.Api.Data.RadioAssignment", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset?>("EndAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<long>("MeterId")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("Notes")
+                        .HasColumnType("text");
+
+                    b.Property<long>("RadioId")
+                        .HasColumnType("bigint");
+
+                    b.Property<DateTimeOffset>("StartAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("MeterId")
+                        .IsUnique()
+                        .HasFilter("\"EndAt\" IS NULL");
+
+                    b.HasIndex("RadioId")
+                        .IsUnique()
+                        .HasFilter("\"EndAt\" IS NULL");
+
+                    b.HasIndex("TenantId");
+
+                    b.ToTable("RadioAssignments");
+                });
+
+            modelBuilder.Entity("WaterFlow.Api.Data.Reading", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<DateTimeOffset>("EnteredAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("EnteredBy")
+                        .HasColumnType("text");
+
+                    b.Property<string>("EstMethod")
+                        .HasColumnType("text");
+
+                    b.Property<bool>("Estimated")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("ImportBatchId")
+                        .HasColumnType("text");
+
+                    b.Property<long>("MeterId")
+                        .HasColumnType("bigint");
+
+                    b.Property<decimal?>("Multiplier")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)");
+
+                    b.Property<string>("Photo")
+                        .HasColumnType("text");
+
+                    b.Property<DateTimeOffset>("ReadAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("ReadType")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("ReaderNote")
+                        .HasColumnType("text");
+
+                    b.Property<decimal>("RegisterValue")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)");
+
+                    b.Property<long?>("ReplacedByReadingId")
+                        .HasColumnType("bigint");
+
+                    b.Property<long>("ServiceLocationId")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("Source")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Unit")
+                        .HasColumnType("text");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ReplacedByReadingId");
+
+                    b.HasIndex("TenantId");
+
+                    b.HasIndex("MeterId", "ReadAt");
+
+                    b.HasIndex("ServiceLocationId", "ReadAt");
+
+                    b.ToTable("Readings");
+                });
+
+            modelBuilder.Entity("WaterFlow.Api.Data.ServiceLocation", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<string>("AccessNotes")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Apn")
+                        .HasColumnType("text");
+
+                    b.Property<string>("City")
+                        .HasColumnType("text");
+
+                    b.Property<DateOnly?>("ConnectedDate")
+                        .HasColumnType("date");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateOnly?>("DisconnectedDate")
+                        .HasColumnType("date");
+
+                    b.Property<decimal?>("Latitude")
+                        .HasPrecision(9, 6)
+                        .HasColumnType("numeric(9,6)");
+
+                    b.Property<string>("LocationCode")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("LocationType")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<decimal?>("Longitude")
+                        .HasPrecision(9, 6)
+                        .HasColumnType("numeric(9,6)");
+
+                    b.Property<string>("MeterBoxLocation")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Photo")
+                        .HasColumnType("text");
+
+                    b.Property<string>("PressureZone")
+                        .HasColumnType("text");
+
+                    b.Property<string>("RateClass")
+                        .HasColumnType("text");
+
+                    b.Property<int?>("ReadSequence")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Route")
+                        .HasColumnType("text");
+
+                    b.Property<string>("ServiceSize")
+                        .HasColumnType("text");
+
+                    b.Property<string>("ShutoffValveLocation")
+                        .HasColumnType("text");
+
+                    b.Property<string>("State")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("StreetAddress")
+                        .HasColumnType("text");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Unit")
+                        .HasColumnType("text");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Zip")
+                        .HasColumnType("text");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId", "LocationCode")
+                        .IsUnique();
+
+                    b.ToTable("ServiceLocations");
                 });
 
             modelBuilder.Entity("WaterFlow.Api.Data.Tenant", b =>
@@ -325,6 +831,44 @@ namespace WaterFlow.Api.Data.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("WaterFlow.Api.Data.Account", b =>
+                {
+                    b.HasOne("WaterFlow.Api.Data.Tenant", "Tenant")
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Tenant");
+                });
+
+            modelBuilder.Entity("WaterFlow.Api.Data.AccountService", b =>
+                {
+                    b.HasOne("WaterFlow.Api.Data.Account", "Account")
+                        .WithMany("AccountServices")
+                        .HasForeignKey("AccountId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("WaterFlow.Api.Data.ServiceLocation", "ServiceLocation")
+                        .WithMany("AccountServices")
+                        .HasForeignKey("ServiceLocationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("WaterFlow.Api.Data.Tenant", "Tenant")
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Account");
+
+                    b.Navigation("ServiceLocation");
+
+                    b.Navigation("Tenant");
+                });
+
             modelBuilder.Entity("WaterFlow.Api.Data.Membership", b =>
                 {
                     b.HasOne("WaterFlow.Api.Data.Tenant", "Tenant")
@@ -344,6 +888,44 @@ namespace WaterFlow.Api.Data.Migrations
                     b.Navigation("User");
                 });
 
+            modelBuilder.Entity("WaterFlow.Api.Data.Meter", b =>
+                {
+                    b.HasOne("WaterFlow.Api.Data.Tenant", "Tenant")
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Tenant");
+                });
+
+            modelBuilder.Entity("WaterFlow.Api.Data.MeterInstallation", b =>
+                {
+                    b.HasOne("WaterFlow.Api.Data.Meter", "Meter")
+                        .WithMany("Installations")
+                        .HasForeignKey("MeterId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("WaterFlow.Api.Data.ServiceLocation", "ServiceLocation")
+                        .WithMany("MeterInstallations")
+                        .HasForeignKey("ServiceLocationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("WaterFlow.Api.Data.Tenant", "Tenant")
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Meter");
+
+                    b.Navigation("ServiceLocation");
+
+                    b.Navigation("Tenant");
+                });
+
             modelBuilder.Entity("WaterFlow.Api.Data.PlatformAdmin", b =>
                 {
                     b.HasOne("WaterFlow.Api.Identity.ApplicationUser", "User")
@@ -353,6 +935,117 @@ namespace WaterFlow.Api.Data.Migrations
                         .IsRequired();
 
                     b.Navigation("User");
+                });
+
+            modelBuilder.Entity("WaterFlow.Api.Data.Radio", b =>
+                {
+                    b.HasOne("WaterFlow.Api.Data.Tenant", "Tenant")
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Tenant");
+                });
+
+            modelBuilder.Entity("WaterFlow.Api.Data.RadioAssignment", b =>
+                {
+                    b.HasOne("WaterFlow.Api.Data.Meter", "Meter")
+                        .WithMany("RadioAssignments")
+                        .HasForeignKey("MeterId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("WaterFlow.Api.Data.Radio", "Radio")
+                        .WithMany("Assignments")
+                        .HasForeignKey("RadioId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("WaterFlow.Api.Data.Tenant", "Tenant")
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Meter");
+
+                    b.Navigation("Radio");
+
+                    b.Navigation("Tenant");
+                });
+
+            modelBuilder.Entity("WaterFlow.Api.Data.Reading", b =>
+                {
+                    b.HasOne("WaterFlow.Api.Data.Meter", "Meter")
+                        .WithMany("Readings")
+                        .HasForeignKey("MeterId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("WaterFlow.Api.Data.Reading", "ReplacedBy")
+                        .WithMany()
+                        .HasForeignKey("ReplacedByReadingId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("WaterFlow.Api.Data.ServiceLocation", "ServiceLocation")
+                        .WithMany("Readings")
+                        .HasForeignKey("ServiceLocationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("WaterFlow.Api.Data.Tenant", "Tenant")
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Meter");
+
+                    b.Navigation("ReplacedBy");
+
+                    b.Navigation("ServiceLocation");
+
+                    b.Navigation("Tenant");
+                });
+
+            modelBuilder.Entity("WaterFlow.Api.Data.ServiceLocation", b =>
+                {
+                    b.HasOne("WaterFlow.Api.Data.Tenant", "Tenant")
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Tenant");
+                });
+
+            modelBuilder.Entity("WaterFlow.Api.Data.Account", b =>
+                {
+                    b.Navigation("AccountServices");
+                });
+
+            modelBuilder.Entity("WaterFlow.Api.Data.Meter", b =>
+                {
+                    b.Navigation("Installations");
+
+                    b.Navigation("RadioAssignments");
+
+                    b.Navigation("Readings");
+                });
+
+            modelBuilder.Entity("WaterFlow.Api.Data.Radio", b =>
+                {
+                    b.Navigation("Assignments");
+                });
+
+            modelBuilder.Entity("WaterFlow.Api.Data.ServiceLocation", b =>
+                {
+                    b.Navigation("AccountServices");
+
+                    b.Navigation("MeterInstallations");
+
+                    b.Navigation("Readings");
                 });
 
             modelBuilder.Entity("WaterFlow.Api.Data.Tenant", b =>
