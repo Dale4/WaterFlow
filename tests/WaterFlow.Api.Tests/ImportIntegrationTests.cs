@@ -1,0 +1,387 @@
+using System.Net;
+using System.Net.Http.Headers;
+using System.Net.Http.Json;
+using System.Text;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using WaterFlow.Api.Auth;
+using WaterFlow.Api.Data;
+using WaterFlow.Api.Identity;
+using WaterFlow.Api.Import;
+
+namespace WaterFlow.Api.Tests;
+
+public class ImportIntegrationTests : IClassFixture<WaterFlowApiFactory>
+{
+    private const string Password = "Test-pass-1";
+
+    private const string AccountHeader =
+        "AccountNumber,Name,AccountType,MailingAddress,MailingCity,MailingState,MailingZip,Phone,Email,BillingPreference,Status,OpenedDate,ClosedDate";
+
+    private const string LocationHeader =
+        "Route,LocationNumber,StreetAddress,Apn,City,State,ZipCode,LocationType,Status";
+
+    private const string ServiceHeader =
+        "LocationNumber,AccountNumber,StartAt,StartReading";
+
+    private readonly WaterFlowApiFactory _factory;
+    private readonly HttpClient _client;
+
+    public ImportIntegrationTests(WaterFlowApiFactory factory)
+    {
+        _factory = factory;
+        _client = factory.CreateClient();
+    }
+
+    [Fact]
+    public async Task PreviewAccounts_DoesNotSave()
+    {
+        var (tenantId, token) = await SignInAsync();
+
+        var response = await UploadAsync(token, "/imports/accounts/preview", AccountRow("NA-1", "Ada"));
+        var result = await ReadResultAsync(response);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal(1, result.GoodRows);
+        Assert.Equal(0, result.ErrorRows);
+        Assert.Equal(0, result.SavedRows);
+        Assert.Equal(0, await CountAsync<Account>(tenantId));
+    }
+
+    [Fact]
+    public async Task CommitAccounts_WithOneInvalidRow_SavesNothing()
+    {
+        var (tenantId, token) = await SignInAsync();
+        var csv = AccountHeader + "\n"
+            + "NA-1,\"Doe, Ada\",,1 Main,Gilroy,California,95020,,,,Active,2027-01-01,\n"
+            + "\n"
+            + "NA-2,,,,,,,,,,,,\n";
+
+        var preview = await UploadAsync(token, "/imports/accounts/preview", csv);
+        var previewResult = await ReadResultAsync(preview);
+        Assert.Equal(HttpStatusCode.OK, preview.StatusCode);
+        Assert.Equal(1, previewResult.GoodRows);
+        Assert.Equal(1, previewResult.ErrorRows);
+        var error = Assert.Single(previewResult.Errors);
+        Assert.Equal(4, error.Row);
+        Assert.Contains("Name is required.", error.Message, StringComparison.Ordinal);
+        Assert.Contains("Status is required.", error.Message, StringComparison.Ordinal);
+
+        var commit = await UploadAsync(token, "/imports/accounts", csv);
+        var commitResult = await ReadResultAsync(commit);
+
+        Assert.Equal(HttpStatusCode.BadRequest, commit.StatusCode);
+        Assert.Equal(0, commitResult.SavedRows);
+        Assert.Equal(0, await CountAsync<Account>(tenantId));
+    }
+
+    [Fact]
+    public async Task CommitAccounts_SavesMappedFields()
+    {
+        var (tenantId, token) = await SignInAsync();
+        var csv = AccountHeader + "\nNA-1,\"Doe, Ada\",residential,1 Main,Gilroy,California,95020,555-0100,ada@example.com,email,Active,2027-01-01,\n";
+
+        var response = await UploadAsync(token, "/imports/accounts", csv);
+        var result = await ReadResultAsync(response);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal(1, result.SavedRows);
+        Assert.Empty(result.Errors);
+
+        var account = await FindAccountAsync(tenantId, "NA-1");
+        Assert.Equal("Doe, Ada", account.Name);
+        Assert.Equal("residential", account.AccountType);
+        Assert.Equal("1 Main", account.MailingAddress);
+        Assert.Equal("Gilroy", account.MailingCity);
+        Assert.Equal("California", account.MailingState);
+        Assert.Equal("95020", account.MailingZip);
+        Assert.Equal("555-0100", account.Phone);
+        Assert.Equal("ada@example.com", account.Email);
+        Assert.Equal("email", account.BillingPreference);
+        Assert.Equal("Active", account.Status);
+        Assert.Equal(new DateOnly(2027, 1, 1), account.OpenedDate);
+        Assert.Null(account.ClosedDate);
+        Assert.Equal(tenantId, account.TenantId);
+        Assert.NotEqual(default, account.CreatedAt);
+        Assert.Equal(0, await CountAsync<Account>(Guid.NewGuid()));
+    }
+
+    [Fact]
+    public async Task CommitAccounts_WhenNumberAlreadyExists_SavesNothing()
+    {
+        var (tenantId, token) = await SignInAsync();
+        Assert.Equal(HttpStatusCode.OK, (await UploadAsync(token, "/imports/accounts", AccountRow("NA-1", "Ada"))).StatusCode);
+
+        var second = AccountHeader + "\nNA-1,Ada Again,,,,,,,,,Active,,\nNA-2,Bea,,,,,,,,,Active,,\n";
+
+        var response = await UploadAsync(token, "/imports/accounts", second);
+        var result = await ReadResultAsync(response);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal(0, result.SavedRows);
+        Assert.Contains(result.Errors, error => error.Row == 2 && error.Message.Contains("already exists", StringComparison.Ordinal));
+        Assert.Equal(1, await CountAsync<Account>(tenantId));
+        Assert.Equal("Ada", (await FindAccountAsync(tenantId, "NA-1")).Name);
+    }
+
+    [Fact]
+    public async Task CommitServiceLocations_BeforeAccounts_SavesMappedFields()
+    {
+        var (tenantId, token) = await SignInAsync();
+        var csv = LocationHeader + "\n1,LOC-001,9502 SUGAR BABE DR,835-28-016,Gilroy,California,95020,house,Active\n";
+
+        var response = await UploadAsync(token, "/imports/service-locations", csv);
+        var result = await ReadResultAsync(response);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal(1, result.SavedRows);
+        Assert.Equal(0, await CountAsync<Account>(tenantId));
+
+        await using var scope = _factory.Services.CreateAsyncScope();
+        var current = scope.ServiceProvider.GetRequiredService<CurrentTenant>();
+        var db = scope.ServiceProvider.GetRequiredService<WaterFlowDbContext>();
+        current.Id = tenantId;
+        var location = await db.ServiceLocations.SingleAsync();
+        Assert.Equal("LOC-001", location.LocationCode);
+        Assert.Equal("1", location.Route);
+        Assert.Equal("9502 SUGAR BABE DR", location.StreetAddress);
+        Assert.Equal("835-28-016", location.Apn);
+        Assert.Equal("Gilroy", location.City);
+        Assert.Equal("California", location.State);
+        Assert.Equal("95020", location.Zip);
+        Assert.Equal("house", location.LocationType);
+        Assert.Equal("Active", location.Status);
+    }
+
+    [Fact]
+    public async Task CommitAccountServices_BeforeParents_ListsEachMissingRowAndSavesNothing()
+    {
+        var (tenantId, token) = await SignInAsync();
+        var csv = ServiceHeader + "\nLOC-001,NA-0001,2027-01-01,\nLOC-002,NA-0002,not-a-date,\n";
+
+        var response = await UploadAsync(token, "/imports/account-services", csv);
+        var result = await ReadResultAsync(response);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal(0, result.GoodRows);
+        Assert.Equal(2, result.ErrorRows);
+        Assert.Equal(0, result.SavedRows);
+        Assert.Equal(2, result.Errors[0].Row);
+        Assert.Contains("Location number LOC-001 was not found.", result.Errors[0].Message, StringComparison.Ordinal);
+        Assert.Contains("Account number NA-0001 was not found.", result.Errors[0].Message, StringComparison.Ordinal);
+        Assert.Equal(3, result.Errors[1].Row);
+        Assert.Contains("Location number LOC-002 was not found.", result.Errors[1].Message, StringComparison.Ordinal);
+        Assert.Contains("Account number NA-0002 was not found.", result.Errors[1].Message, StringComparison.Ordinal);
+        Assert.Contains("StartAt 'not-a-date' is not a valid date.", result.Errors[1].Message, StringComparison.Ordinal);
+        Assert.Equal(0, await CountAsync<AccountService>(tenantId));
+    }
+
+    [Fact]
+    public async Task CommitAccountServices_WithOneBadRow_SavesNothing()
+    {
+        var (tenantId, token) = await SignInAsync();
+        await SaveParentsAsync(token);
+
+        var csv = ServiceHeader + "\nLOC-001,NA-0001,2027-01-01,\nLOC-404,NA-0001,2027-01-01,\nLOC-001,NA-404,2027-01-01,nope\n";
+        var response = await UploadAsync(token, "/imports/account-services", csv);
+        var result = await ReadResultAsync(response);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal(1, result.GoodRows);
+        Assert.Equal(2, result.ErrorRows);
+        Assert.Equal(0, result.SavedRows);
+        Assert.Contains(result.Errors, error => error.Row == 3 && error.Message.Contains("Location number LOC-404 was not found.", StringComparison.Ordinal));
+        Assert.Contains(result.Errors, error =>
+            error.Row == 4
+            && error.Message.Contains("Location number LOC-001 is already used on row 2.", StringComparison.Ordinal)
+            && error.Message.Contains("Account number NA-404 was not found.", StringComparison.Ordinal)
+            && error.Message.Contains("StartReading 'nope' is not a number.", StringComparison.Ordinal));
+        Assert.Equal(0, await CountAsync<AccountService>(tenantId));
+        Assert.Equal(1, await CountAsync<Account>(tenantId));
+        Assert.Equal(2, await CountAsync<ServiceLocation>(tenantId));
+    }
+
+    [Fact]
+    public async Task CommitAccountServices_AfterAccountsAndLocations_LinksThem()
+    {
+        var (tenantId, token) = await SignInAsync();
+        await SaveParentsAsync(token);
+        var csv = ServiceHeader + "\nLOC-001,NA-0001,2027-01-01,\nLOC-002,NA-0001,2027-01-01,12.5\n";
+
+        var preview = await UploadAsync(token, "/imports/account-services/preview", csv);
+        var previewResult = await ReadResultAsync(preview);
+        Assert.Equal(HttpStatusCode.OK, preview.StatusCode);
+        Assert.Equal(2, previewResult.GoodRows);
+        Assert.Equal(0, previewResult.SavedRows);
+        Assert.Equal(0, await CountAsync<AccountService>(tenantId));
+
+        var response = await UploadAsync(token, "/imports/account-services", csv);
+        var result = await ReadResultAsync(response);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal(2, result.SavedRows);
+
+        await using var scope = _factory.Services.CreateAsyncScope();
+        var current = scope.ServiceProvider.GetRequiredService<CurrentTenant>();
+        var db = scope.ServiceProvider.GetRequiredService<WaterFlowDbContext>();
+        current.Id = tenantId;
+        var account = await db.Accounts.SingleAsync(item => item.AccountNumber == "NA-0001");
+        var firstLocation = await db.ServiceLocations.SingleAsync(item => item.LocationCode == "LOC-001");
+        var secondLocation = await db.ServiceLocations.SingleAsync(item => item.LocationCode == "LOC-002");
+        var services = await db.AccountServices.OrderBy(item => item.ServiceLocationId).ToListAsync();
+        Assert.Equal(2, services.Count);
+        var atFirst = services.Single(item => item.ServiceLocationId == firstLocation.Id);
+        Assert.Equal(account.Id, atFirst.AccountId);
+        Assert.Equal(new DateTimeOffset(2027, 1, 1, 0, 0, 0, TimeSpan.Zero), atFirst.StartAt);
+        Assert.Null(atFirst.StartReading);
+        var atSecond = services.Single(item => item.ServiceLocationId == secondLocation.Id);
+        Assert.Equal(12.5m, atSecond.StartReading);
+
+        var status = await StatusAsync(token);
+        Assert.Equal(1, status.AccountCount);
+        Assert.Equal(2, status.ServiceLocationCount);
+        Assert.Equal(2, status.AccountServiceCount);
+    }
+
+    [Fact]
+    public async Task CommitAccountServices_WhenLocationAlreadyLinked_SavesNothing()
+    {
+        var (tenantId, token) = await SignInAsync();
+        await SaveParentsAsync(token);
+        var first = ServiceHeader + "\nLOC-001,NA-0001,2027-01-01,\n";
+        Assert.Equal(HttpStatusCode.OK, (await UploadAsync(token, "/imports/account-services", first)).StatusCode);
+
+        var second = ServiceHeader + "\nLOC-001,NA-0001,2027-02-01,\nLOC-002,NA-0001,2027-02-01,\n";
+        var response = await UploadAsync(token, "/imports/account-services", second);
+        var result = await ReadResultAsync(response);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal(0, result.SavedRows);
+        Assert.Contains(result.Errors, error => error.Row == 2 && error.Message.Contains("already has an account service", StringComparison.Ordinal));
+        Assert.Equal(1, await CountAsync<AccountService>(tenantId));
+    }
+
+    [Fact]
+    public async Task Import_RequiresAWriter()
+    {
+        var anonymous = await _client.PostAsync("/imports/accounts/preview", new StringContent(""));
+        Assert.Equal(HttpStatusCode.Unauthorized, anonymous.StatusCode);
+
+        var (_, token) = await SignInAsync(MemberRole.Homeowner);
+        var response = await UploadAsync(token, "/imports/accounts/preview", AccountRow("NA-1", "Ada"));
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task PreviewAccounts_MissingFile_ReturnsFileRequired()
+    {
+        var (_, token) = await SignInAsync();
+        var request = new HttpRequestMessage(HttpMethod.Post, "/imports/accounts/preview");
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        request.Content = new MultipartFormDataContent();
+
+        var response = await _client.SendAsync(request);
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal("file_required", await ReadErrorAsync(response));
+    }
+
+    private async Task SaveParentsAsync(string token)
+    {
+        var accounts = AccountRow("NA-0001", "Ada");
+        var locations = LocationHeader + "\n1,LOC-001,1 Main,apn,Gilroy,California,95020,house,Active\n2,LOC-002,2 Main,apn,Gilroy,California,95020,land,Active\n";
+        Assert.Equal(HttpStatusCode.OK, (await UploadAsync(token, "/imports/service-locations", locations)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await UploadAsync(token, "/imports/accounts", accounts)).StatusCode);
+    }
+
+    private static string AccountRow(string number, string name) =>
+        AccountHeader + $"\n{number},{name},,,,,,,,,Active,,\n";
+
+    private async Task<(Guid TenantId, string Token)> SignInAsync(MemberRole role = MemberRole.BillingClerk)
+    {
+        var tenantId = Guid.NewGuid();
+        var email = $"import-{Guid.NewGuid():N}@example.com";
+        await CreateUserAsync(email, role, tenantId, $"Import {tenantId:N}");
+
+        var login = await _client.PostAsJsonAsync("/auth/login", new LoginRequest(email, Password, null));
+        Assert.Equal(HttpStatusCode.OK, login.StatusCode);
+        var body = await login.Content.ReadFromJsonAsync<LoginResponse>();
+        Assert.NotNull(body);
+        return (tenantId, body.Token);
+    }
+
+    private async Task<HttpResponseMessage> UploadAsync(string token, string path, string csv)
+    {
+        var request = new HttpRequestMessage(HttpMethod.Post, path);
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        var content = new MultipartFormDataContent();
+        var file = new ByteArrayContent(Encoding.UTF8.GetBytes(csv));
+        file.Headers.ContentType = new MediaTypeHeaderValue("text/csv");
+        content.Add(file, "file", "import.csv");
+        request.Content = content;
+        return await _client.SendAsync(request);
+    }
+
+    private async Task<ImportStatusResponse> StatusAsync(string token)
+    {
+        var request = new HttpRequestMessage(HttpMethod.Get, "/imports/status");
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        var response = await _client.SendAsync(request);
+        response.EnsureSuccessStatusCode();
+        var status = await response.Content.ReadFromJsonAsync<ImportStatusResponse>();
+        Assert.NotNull(status);
+        return status;
+    }
+
+    private static async Task<ImportResult> ReadResultAsync(HttpResponseMessage response)
+    {
+        var result = await response.Content.ReadFromJsonAsync<ImportResult>();
+        Assert.NotNull(result);
+        return result;
+    }
+
+    private static async Task<string?> ReadErrorAsync(HttpResponseMessage response)
+    {
+        using var document = await System.Text.Json.JsonDocument.ParseAsync(await response.Content.ReadAsStreamAsync());
+        return document.RootElement.GetProperty("error").GetString();
+    }
+
+    private async Task<int> CountAsync<TEntity>(Guid tenantId)
+        where TEntity : class, ITenantOwned
+    {
+        await using var scope = _factory.Services.CreateAsyncScope();
+        var current = scope.ServiceProvider.GetRequiredService<CurrentTenant>();
+        var db = scope.ServiceProvider.GetRequiredService<WaterFlowDbContext>();
+        current.Id = tenantId;
+        return await db.Set<TEntity>().CountAsync();
+    }
+
+    private async Task<Account> FindAccountAsync(Guid tenantId, string number)
+    {
+        await using var scope = _factory.Services.CreateAsyncScope();
+        var current = scope.ServiceProvider.GetRequiredService<CurrentTenant>();
+        var db = scope.ServiceProvider.GetRequiredService<WaterFlowDbContext>();
+        current.Id = tenantId;
+        return await db.Accounts.SingleAsync(account => account.AccountNumber == number);
+    }
+
+    private async Task CreateUserAsync(string email, MemberRole role, Guid tenantId, string tenantName)
+    {
+        await using var scope = _factory.Services.CreateAsyncScope();
+        var users = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
+        var db = scope.ServiceProvider.GetRequiredService<WaterFlowDbContext>();
+        db.Tenants.Add(new Tenant { Id = tenantId, Name = tenantName });
+        await db.SaveChangesAsync();
+
+        var user = new ApplicationUser { UserName = email, Email = email, EmailConfirmed = true };
+        var created = await users.CreateAsync(user, Password);
+        Assert.True(created.Succeeded, string.Join(" ", created.Errors.Select(error => error.Description)));
+        db.Memberships.Add(new Membership
+        {
+            Id = Guid.NewGuid(),
+            UserId = user.Id,
+            TenantId = tenantId,
+            Role = role
+        });
+        await db.SaveChangesAsync();
+    }
+}

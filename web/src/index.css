@@ -314,3 +314,80 @@ button.danger {
   justify-content: flex-end;
   gap: 0.5rem;
 }
+
+.import-steps {
+  list-style: none;
+  counter-reset: import-step;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 1rem;
+}
+
+.import-step {
+  counter-increment: import-step;
+  background: #fff;
+  border: 1px solid #d5ded8;
+  border-radius: 8px;
+  padding: 1.1rem 1.25rem 1.25rem;
+}
+
+.import-step h2 {
+  margin-bottom: 0.35rem;
+}
+
+.import-step h2::before {
+  content: counter(import-step) ". ";
+}
+
+.import-step form {
+  margin-top: 0.85rem;
+}
+
+.import-step fieldset {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-inline-size: 0;
+  display: grid;
+  gap: 0.85rem;
+}
+
+.import-step fieldset:disabled {
+  opacity: 0.55;
+}
+
+.import-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.import-step button:disabled {
+  cursor: not-allowed;
+}
+
+.import-step button.busy:disabled {
+  cursor: wait;
+}
+
+.preview {
+  display: grid;
+  gap: 0.65rem;
+  margin-top: 0.85rem;
+}
+
+.preview-summary,
+.saved {
+  margin: 0;
+}
+
+.saved {
+  margin-top: 0.85rem;
+  color: #143d2c;
+  font-weight: 650;
+}
+
+.preview-table {
+  max-height: 18rem;
+}

@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import { Navigate } from 'react-router'
 import { useAuth } from './auth-context.ts'
+import { canWrite } from './roles.ts'
 
 export function RequireAuth({ children }: { children: ReactNode }) {
   const { status } = useAuth()
@@ -9,6 +10,17 @@ export function RequireAuth({ children }: { children: ReactNode }) {
   }
   if (status !== 'signed-in') {
     return <Navigate to="/login" replace />
+  }
+  return children
+}
+
+export function RequireWriter({ children }: { children: ReactNode }) {
+  const { status, profile } = useAuth()
+  if (status === 'restoring') {
+    return <p className="lede">Checking session…</p>
+  }
+  if (status !== 'signed-in' || !canWrite(profile?.role)) {
+    return <Navigate to="/" replace />
   }
   return children
 }
