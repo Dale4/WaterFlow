@@ -25,6 +25,16 @@ const errorText: Record<string, string> = {
   file_too_large: 'That file is larger than 5 MB.',
   tenant_required: 'Sign in to a water system before importing.',
   request_failed: 'The API did not respond.',
+  import_rejected: 'The import was not saved. Fix the file and upload it again.',
+}
+
+export class ImportRejectedError extends ApiError {
+  readonly result: ImportResult
+
+  constructor(status: number, result: ImportResult) {
+    super(status, 'import_rejected')
+    this.result = result
+  }
 }
 
 export function importErrorMessage(error: unknown): string {
@@ -77,6 +87,9 @@ async function readImport(response: Response): Promise<ImportResult> {
   }
 
   if (isImportResult(body)) {
+    if (!response.ok) {
+      throw new ImportRejectedError(response.status, body)
+    }
     return body
   }
 

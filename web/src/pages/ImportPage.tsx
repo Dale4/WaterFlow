@@ -3,6 +3,7 @@ import {
   commitImport,
   getImportStatus,
   importErrorMessage,
+  ImportRejectedError,
   previewImport,
   previewSummary,
   type ImportKind,
@@ -217,6 +218,11 @@ function ImportStep({
       setNotice(null)
       setPreview(result)
     } catch (caught) {
+      if (caught instanceof ImportRejectedError) {
+        setNotice(null)
+        setPreview(caught.result)
+        return
+      }
       setError(importErrorMessage(caught))
     } finally {
       setPending(null)
