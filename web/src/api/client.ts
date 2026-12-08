@@ -48,6 +48,23 @@ export function apiFetch(path: string, options: RequestOptions = {}): Promise<Re
     method: options.method ?? 'GET',
     headers,
     body: options.body === undefined ? undefined : JSON.stringify(options.body),
+    cache: 'no-store',
+  })
+}
+
+export function apiUpload(path: string, file: File, token: string | null | undefined) {
+  const body = new FormData()
+  body.append('file', file, file.name)
+  const headers = new Headers()
+  if (token) {
+    headers.set('Authorization', `Bearer ${token}`)
+  }
+
+  return fetch(`${apiBaseUrl}${path}`, {
+    method: 'POST',
+    headers,
+    body,
+    cache: 'no-store',
   })
 }
 

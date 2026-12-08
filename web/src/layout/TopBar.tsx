@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { NavLink, useNavigate } from 'react-router'
 import { useAuth } from '../auth/auth-context.ts'
+import { canWrite } from '../auth/roles.ts'
 
 export function TopBar() {
   const { status, profile, logout } = useAuth()
@@ -8,6 +9,7 @@ export function TopBar() {
   const [open, setOpen] = useState(false)
   const menuRef = useRef<HTMLDivElement>(null)
   const isAdmin = profile?.platformRole === 'PlatformAdmin'
+  const canImport = canWrite(profile?.role)
 
   useEffect(() => {
     if (!open) {
@@ -39,6 +41,7 @@ export function TopBar() {
         <NavLink to="/" end>
           Home
         </NavLink>
+        {canImport ? <NavLink to="/import">Import</NavLink> : null}
         {isAdmin ? <NavLink to="/admin">Administration</NavLink> : null}
       </nav>
       <div className="topbar-end">

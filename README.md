@@ -36,7 +36,7 @@ A person belongs to a water system through a `Membership` row. The role on that 
 | Board | Read that tenant |
 | Homeowner | Read that tenant |
 
-`PlatformAdmin` is not a membership. That token has `platform_role` and no `tenant_id`. Omit `tenantId` at login to get it. Send `tenantId` when the same person should sign in as a member of that water system. A user who is not a platform admin and has several memberships must send `tenantId`.
+`PlatformAdmin` is not a membership. That token has `platform_role` and no `tenant_id`. Omit `tenantName` at login to get it. Send `tenantName` when the same person should sign in as a member of that water system. A user who is not a platform admin and has several memberships must send `tenantName`. The name is matched without regard to case. The token still carries `tenant_id`.
 
 Startup does not create a water system. After signing in as the platform admin, create the first one with `POST /tenants`. The body is the tenant name (for example `New Avenue`), the operator username, and the operator password. The username is stored as both the login name and the email. A duplicate tenant name returns 409.
 

@@ -3,12 +3,10 @@ import { Navigate, useNavigate } from 'react-router'
 import { ApiError } from '../api/client.ts'
 import { useAuth } from '../auth/auth-context.ts'
 
-const guidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
-
 const errorText: Record<string, string> = {
   invalid_credentials: 'invalid_credentials. The email, password, or tenant did not match.',
   locked_out: 'locked_out. This account is locked. Try again later.',
-  tenant_required: 'tenant_required. This account belongs to more than one water system. Enter a tenant id.',
+  tenant_required: 'tenant_required. This account belongs to more than one water system. Enter a tenant name.',
 }
 
 export function LoginPage() {
@@ -16,22 +14,16 @@ export function LoginPage() {
   const navigate = useNavigate()
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
-  const [tenantId, setTenantId] = useState('')
+  const [tenantName, setTenantName] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [pending, setPending] = useState(false)
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    const trimmedTenant = tenantId.trim()
-    if (trimmedTenant !== '' && !guidPattern.test(trimmedTenant)) {
-      setError('Enter a tenant id as a GUID, or leave it blank.')
-      return
-    }
-
     setPending(true)
     setError(null)
     try {
-      await login(email.trim(), password, trimmedTenant)
+      await login(email.trim(), password, tenantName.trim())
       navigate('/')
     } catch (caught) {
       if (caught instanceof ApiError) {
@@ -76,17 +68,17 @@ export function LoginPage() {
           />
         </label>
         <label>
-          Tenant id
+          Tenant name
           <input
             type="text"
-            name="tenantId"
-            spellCheck={false}
-            value={tenantId}
-            onChange={(event) => setTenantId(event.target.value)}
+            name="tenantName"
+            autoComplete="organization"
+            value={tenantName}
+            onChange={(event) => setTenantName(event.target.value)}
           />
         </label>
         <p className="hint">
-          Leave the tenant id blank for a platform admin, or for an account with one membership. Enter it when
+          Leave the tenant name blank for a platform admin, or for an account with one membership. Enter it when
           signing in as a member of a specific water system.
         </p>
         {error ? (
