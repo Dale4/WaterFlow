@@ -8,7 +8,7 @@ export type AuthContextValue = {
   session: LoginResponse | null
   profile: MeResponse | null
   restoreError: string | null
-  login: (email: string, password: string, tenantId: string) => Promise<void>
+  login: (email: string, password: string, tenantName: string) => Promise<void>
   logout: () => void
 }
 

@@ -95,7 +95,7 @@ public class AuthIntegrationTests : IClassFixture<WaterFlowApiFactory>
         var avenueUserId = await CreateUserAsync(avenueEmail, Password, MemberRole.Homeowner, TenantIds.NewAvenue, "New Avenue");
         await CreateUserAsync(otherEmail, Password, MemberRole.Operator, otherTenantId, "Other Mutual");
 
-        var asAvenue = await _client.PostAsJsonAsync("/auth/login", new LoginRequest(otherEmail, Password, TenantIds.NewAvenue));
+        var asAvenue = await _client.PostAsJsonAsync("/auth/login", new LoginRequest(otherEmail, Password, "New Avenue"));
         Assert.Equal(HttpStatusCode.Unauthorized, asAvenue.StatusCode);
         Assert.Equal("invalid_credentials", await ReadErrorAsync(asAvenue));
 
@@ -149,14 +149,15 @@ public class AuthIntegrationTests : IClassFixture<WaterFlowApiFactory>
     }
 
     [Fact]
-    public async Task Login_PlatformAdminWithTenantId_ReturnsThatMembership()
+    public async Task Login_PlatformAdminWithTenantName_ReturnsThatMembership()
     {
         var email = $"both-{Guid.NewGuid():N}@example.com";
         var userId = await CreatePlatformAdminAsync(email, Password);
         var tenantId = Guid.NewGuid();
-        await AddMembershipAsync(userId, tenantId, $"Both {Guid.NewGuid():N}", MemberRole.Operator);
+        var tenantName = $"Both {Guid.NewGuid():N}";
+        await AddMembershipAsync(userId, tenantId, tenantName, MemberRole.Operator);
 
-        var asTenant = await _client.PostAsJsonAsync("/auth/login", new LoginRequest(email, Password, tenantId));
+        var asTenant = await _client.PostAsJsonAsync("/auth/login", new LoginRequest(email, Password, tenantName));
         Assert.Equal(HttpStatusCode.OK, asTenant.StatusCode);
         var tenantBody = await asTenant.Content.ReadFromJsonAsync<LoginResponse>();
         Assert.NotNull(tenantBody);
@@ -222,7 +223,7 @@ public class AuthIntegrationTests : IClassFixture<WaterFlowApiFactory>
             new AddOperatorRequest(secondName, Password));
         Assert.Equal(HttpStatusCode.Created, add.StatusCode);
 
-        var secondLogin = await _client.PostAsJsonAsync("/auth/login", new LoginRequest(secondName, Password, created.TenantId));
+        var secondLogin = await _client.PostAsJsonAsync("/auth/login", new LoginRequest(secondName, Password, tenantName));
         Assert.Equal(HttpStatusCode.OK, secondLogin.StatusCode);
 
         var existing = $"existing-{Guid.NewGuid():N}@example.com";
@@ -234,9 +235,9 @@ public class AuthIntegrationTests : IClassFixture<WaterFlowApiFactory>
             new AddOperatorRequest(existing, "Different-pass-1"));
         Assert.Equal(HttpStatusCode.Created, linked.StatusCode);
 
-        var unchanged = await _client.PostAsJsonAsync("/auth/login", new LoginRequest(existing, Password, created.TenantId));
+        var unchanged = await _client.PostAsJsonAsync("/auth/login", new LoginRequest(existing, Password, tenantName));
         Assert.Equal(HttpStatusCode.OK, unchanged.StatusCode);
-        var rejected = await _client.PostAsJsonAsync("/auth/login", new LoginRequest(existing, "Different-pass-1", created.TenantId));
+        var rejected = await _client.PostAsJsonAsync("/auth/login", new LoginRequest(existing, "Different-pass-1", tenantName));
         Assert.Equal(HttpStatusCode.Unauthorized, rejected.StatusCode);
     }
 
@@ -274,7 +275,8 @@ public class AuthIntegrationTests : IClassFixture<WaterFlowApiFactory>
 
         var memberEmail = $"member-{Guid.NewGuid():N}@example.com";
         var tenantId = Guid.NewGuid();
-        var memberId = await CreateUserAsync(memberEmail, Password, MemberRole.Operator, tenantId, $"Mutual {Guid.NewGuid():N}");
+        var memberTenant = $"Mutual {Guid.NewGuid():N}";
+        var memberId = await CreateUserAsync(memberEmail, Password, MemberRole.Operator, tenantId, memberTenant);
         var promoted = await SendAsync(
             HttpMethod.Post,
             "/platform-admins",
@@ -286,7 +288,7 @@ public class AuthIntegrationTests : IClassFixture<WaterFlowApiFactory>
         Assert.NotNull(promotedBody);
         Assert.Equal(AuthClaimTypes.PlatformAdmin, promotedBody.PlatformRole);
 
-        var asOperator = await _client.PostAsJsonAsync("/auth/login", new LoginRequest(memberEmail, Password, tenantId));
+        var asOperator = await _client.PostAsJsonAsync("/auth/login", new LoginRequest(memberEmail, Password, memberTenant));
         var operatorBody = await asOperator.Content.ReadFromJsonAsync<LoginResponse>();
         Assert.NotNull(operatorBody);
         var forbidden = await SendAsync(
@@ -298,7 +300,7 @@ public class AuthIntegrationTests : IClassFixture<WaterFlowApiFactory>
 
         var removedMember = await SendAsync(HttpMethod.Delete, $"/platform-admins/{memberId}", admin.Token);
         Assert.Equal(HttpStatusCode.NoContent, removedMember.StatusCode);
-        var stillMember = await _client.PostAsJsonAsync("/auth/login", new LoginRequest(memberEmail, Password, tenantId));
+        var stillMember = await _client.PostAsJsonAsync("/auth/login", new LoginRequest(memberEmail, Password, memberTenant));
         Assert.Equal(HttpStatusCode.OK, stillMember.StatusCode);
         var noPlatform = await _client.PostAsJsonAsync("/auth/login", new LoginRequest(memberEmail, Password, null));
         var noPlatformBody = await noPlatform.Content.ReadFromJsonAsync<LoginResponse>();
@@ -408,7 +410,7 @@ public class AuthIntegrationTests : IClassFixture<WaterFlowApiFactory>
             renamedBody.Token,
             new UpdateMembershipRequest(nameof(MemberRole.BillingClerk)));
         Assert.Equal(HttpStatusCode.NoContent, roleChange.StatusCode);
-        var asClerk = await _client.PostAsJsonAsync("/auth/login", new LoginRequest(sharedEmail, Password, secondTenant.TenantId));
+        var asClerk = await _client.PostAsJsonAsync("/auth/login", new LoginRequest(sharedEmail, Password, secondName));
         var clerk = await asClerk.Content.ReadFromJsonAsync<LoginResponse>();
         Assert.Equal(nameof(MemberRole.BillingClerk), clerk!.Role);
 
@@ -417,7 +419,7 @@ public class AuthIntegrationTests : IClassFixture<WaterFlowApiFactory>
             $"/tenants/{secondTenant.TenantId}/users/{sharedBody.UserId}",
             renamedBody.Token);
         Assert.Equal(HttpStatusCode.NoContent, removedMembership.StatusCode);
-        var stillShared = await _client.PostAsJsonAsync("/auth/login", new LoginRequest(sharedEmail, Password, created.TenantId));
+        var stillShared = await _client.PostAsJsonAsync("/auth/login", new LoginRequest(sharedEmail, Password, nextName));
         Assert.Equal(HttpStatusCode.OK, stillShared.StatusCode);
 
         await AddMembershipAsync(adminId, created.TenantId, nextName, MemberRole.Operator);

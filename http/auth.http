@@ -48,7 +48,7 @@ Content-Type: application/json
 {
   "email": "{{tenantOperator}}",
   "password": "{{tenantOperatorPassword}}",
-  "tenantId": "{{createTenant.response.body.$.tenantId}}"
+  "tenantName": "{{createTenant.response.body.$.name}}"
 }
 
 ###
@@ -88,7 +88,7 @@ Content-Type: application/json
 {
   "email": "{{createUser.response.body.$.email}}",
   "password": "{{resetUserPassword}}",
-  "tenantId": "{{createTenant.response.body.$.tenantId}}"
+  "tenantName": "{{createTenant.response.body.$.name}}"
 }
 
 ###

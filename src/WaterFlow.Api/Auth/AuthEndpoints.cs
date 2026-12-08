@@ -48,9 +48,15 @@ public static class AuthEndpoints
 
         var isPlatformAdmin = await db.PlatformAdmins.AnyAsync(admin => admin.UserId == user.Id);
 
-        if (request.TenantId is Guid tenantId)
+        var tenantName = request.TenantName?.Trim();
+        if (!string.IsNullOrEmpty(tenantName))
         {
-            var membership = memberships.SingleOrDefault(item => item.TenantId == tenantId);
+            var tenant = await db.Tenants.SingleOrDefaultAsync(
+                item => item.Name.ToLower() == tenantName.ToLower());
+            if (tenant is null)
+                return Unauthorized("invalid_credentials");
+
+            var membership = memberships.SingleOrDefault(item => item.TenantId == tenant.Id);
             if (membership is null)
                 return Unauthorized("invalid_credentials");
 
@@ -219,7 +225,7 @@ public static class AuthEndpoints
         Results.Json(new ErrorResponse(error), statusCode: StatusCodes.Status401Unauthorized);
 }
 
-public sealed record LoginRequest(string Email, string Password, Guid? TenantId);
+public sealed record LoginRequest(string Email, string Password, string? TenantName);
 
 public sealed record LoginResponse(string Token, DateTimeOffset ExpiresAt, Guid? TenantId, string? Role, string? PlatformRole);
 
