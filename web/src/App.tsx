@@ -2,9 +2,13 @@ import { BrowserRouter, Route, Routes } from 'react-router'
 import { AuthProvider } from './auth/AuthProvider.tsx'
 import { RequireAuth, RequirePlatformAdmin, RequireWriter } from './auth/guards.tsx'
 import { Shell } from './layout/Shell.tsx'
+import { AccountPage } from './pages/AccountPage.tsx'
+import { AccountsPage } from './pages/AccountsPage.tsx'
 import { AdminPage } from './pages/AdminPage.tsx'
 import { HomePage } from './pages/HomePage.tsx'
 import { ImportPage } from './pages/ImportPage.tsx'
+import { LocationPage } from './pages/LocationPage.tsx'
+import { LocationsPage } from './pages/LocationsPage.tsx'
 import { LoginPage } from './pages/LoginPage.tsx'
 import { ProfilePage } from './pages/ProfilePage.tsx'
 import { SettingsPage } from './pages/SettingsPage.tsx'
@@ -17,6 +21,38 @@ export default function App() {
           <Routes>
             <Route path="/" element={<HomePage />} />
             <Route path="/login" element={<LoginPage />} />
+            <Route
+              path="/accounts"
+              element={
+                <RequireAuth>
+                  <AccountsPage />
+                </RequireAuth>
+              }
+            />
+            <Route
+              path="/accounts/:accountId"
+              element={
+                <RequireAuth>
+                  <AccountPage />
+                </RequireAuth>
+              }
+            />
+            <Route
+              path="/locations"
+              element={
+                <RequireAuth>
+                  <LocationsPage />
+                </RequireAuth>
+              }
+            />
+            <Route
+              path="/locations/:locationId"
+              element={
+                <RequireAuth>
+                  <LocationPage />
+                </RequireAuth>
+              }
+            />
             <Route
               path="/import"
               element={

@@ -1,6 +1,7 @@
 using WaterFlow.Api;
 using WaterFlow.Api.Auth;
 using WaterFlow.Api.Data;
+using WaterFlow.Api.Directory;
 using WaterFlow.Api.Import;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -36,6 +37,8 @@ app.MapAuthEndpoints();
 app.MapTenantEndpoints();
 app.MapPlatformAdminEndpoints();
 app.MapImportEndpoints();
+app.MapAccountEndpoints();
+app.MapServiceLocationEndpoints();
 
 await DatabaseStartup.ApplyAsync(app);
 
