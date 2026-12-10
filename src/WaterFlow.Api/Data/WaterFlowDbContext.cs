@@ -8,6 +8,8 @@ public class WaterFlowDbContext : IdentityDbContext<ApplicationUser>
 {
     private const string CurrentLink = "\"EndAt\" IS NULL";
 
+    private const string CurrentAccountService = "\"EndDate\" IS NULL";
+
     private readonly CurrentTenant _currentTenant;
 
     public WaterFlowDbContext(DbContextOptions<WaterFlowDbContext> options, CurrentTenant currentTenant)
@@ -253,7 +255,7 @@ public class WaterFlowDbContext : IdentityDbContext<ApplicationUser>
         {
             entity.Property(link => link.StartReading).HasPrecision(18, 4);
             entity.Property(link => link.EndReading).HasPrecision(18, 4);
-            entity.HasIndex(link => link.ServiceLocationId).IsUnique().HasFilter(CurrentLink);
+            entity.HasIndex(link => link.ServiceLocationId).IsUnique().HasFilter(CurrentAccountService);
             entity.HasOne(link => link.Tenant)
                 .WithMany()
                 .HasForeignKey(link => link.TenantId)

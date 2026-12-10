@@ -286,11 +286,11 @@ public static class DataImport
 
         var locationColumn = Column(map, "LocationNumber", "LocationCode");
         var accountColumn = Column(map, "AccountNumber");
-        var startColumn = Column(map, "StartAt");
+        var startColumn = Column(map, "StartDate");
         var missing = MissingColumns(
             ("LocationNumber", locationColumn),
             ("AccountNumber", accountColumn),
-            ("StartAt", startColumn));
+            ("StartDate", startColumn));
         if (missing is not null)
             return Evaluated<AccountService>.Fail(missing);
 
@@ -308,7 +308,7 @@ public static class DataImport
                 from service in db.AccountServices.AsNoTracking()
                 join location in db.ServiceLocations.AsNoTracking()
                     on service.ServiceLocationId equals location.Id
-                where service.EndAt == null
+                where service.EndDate == null
                 select location.LocationCode
             ).ToListAsync(cancellationToken),
             StringComparer.OrdinalIgnoreCase);
@@ -341,11 +341,11 @@ public static class DataImport
             else if (!accounts.TryGetValue(accountNumber, out accountId))
                 problems.Add($"Account number {accountNumber} was not found.");
 
-            DateTimeOffset startAt = default;
+            DateOnly startDate = default;
             if (startText.Length == 0)
-                problems.Add("StartAt is required.");
-            else if (!TryStartAt(startText, out startAt))
-                problems.Add($"StartAt '{startText}' is not a valid date. Use YYYY-MM-DD.");
+                problems.Add("StartDate is required.");
+            else if (!TryDate(startText, out startDate))
+                problems.Add($"StartDate '{startText}' is not a valid date. Use YYYY-MM-DD.");
 
             decimal? startReading = null;
             if (readingText.Length > 0)
@@ -367,7 +367,7 @@ public static class DataImport
                 TenantId = tenantId,
                 ServiceLocationId = locationId,
                 AccountId = accountId,
-                StartAt = startAt,
+                StartDate = startDate,
                 StartReading = startReading
             });
         }
@@ -462,17 +462,6 @@ public static class DataImport
 
     private static bool TryDate(string text, out DateOnly value) =>
         DateOnly.TryParseExact(text, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out value);
-
-    private static bool TryStartAt(string text, out DateTimeOffset value)
-    {
-        if (DateOnly.TryParseExact(text, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var date))
-        {
-            value = new DateTimeOffset(date, TimeOnly.MinValue, TimeSpan.Zero);
-            return true;
-        }
-
-        return DateTimeOffset.TryParse(text, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out value);
-    }
 
     private static bool TryDecimal(string text, out decimal value) =>
         decimal.TryParse(text, NumberStyles.Number, CultureInfo.InvariantCulture, out value);

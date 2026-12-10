@@ -48,6 +48,9 @@ export function TopBar() {
         {isAdmin ? <NavLink to="/admin">Administration</NavLink> : null}
       </nav>
       <div className="topbar-end">
+        {status === 'signed-in' && profile?.tenantName ? (
+          <span className="tenant-name">{profile.tenantName}</span>
+        ) : null}
         {status === 'restoring' ? null : status === 'signed-in' ? (
           <div className="user-menu" ref={menuRef}>
             <button

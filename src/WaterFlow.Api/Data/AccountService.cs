@@ -16,11 +16,11 @@ public class AccountService : ITenantOwned, IHasCreatedAt
 
     public Account Account { get; set; } = null!;
 
-    public DateTimeOffset StartAt { get; set; }
+    public DateOnly StartDate { get; set; }
 
     public decimal? StartReading { get; set; }
 
-    public DateTimeOffset? EndAt { get; set; }
+    public DateOnly? EndDate { get; set; }
 
     public decimal? EndReading { get; set; }
 

@@ -20,8 +20,8 @@ export type AccountLocationLink = {
   state: string | null
   zip: string | null
   status: string
-  startAt: string
-  endAt: string | null
+  startDate: string
+  endDate: string | null
 }
 
 export type AccountDetail = {
@@ -62,8 +62,8 @@ export type AccountServiceLink = {
   accountId: number
   accountNumber: string
   name: string
-  startAt: string
-  endAt: string | null
+  startDate: string
+  endDate: string | null
 }
 
 export type ServiceLocationDetail = {

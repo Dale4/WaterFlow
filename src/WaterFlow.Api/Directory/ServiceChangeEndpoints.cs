@@ -37,14 +37,14 @@ public static class ServiceChangeEndpoints
         var open = await db.AccountServices
             .Include(link => link.Account)
             .SingleOrDefaultAsync(
-                link => link.ServiceLocationId == location.Id && link.EndAt == null,
+                link => link.ServiceLocationId == location.Id && link.EndDate == null,
                 cancellationToken);
 
         if (action is "transfer" or "stop")
         {
             if (open is null)
                 return Problem("no_current_service");
-            if (moveDate < ServiceDate(open.StartAt))
+            if (moveDate < open.StartDate)
                 return Problem("move_before_start");
         }
         else
@@ -55,7 +55,6 @@ public static class ServiceChangeEndpoints
                 return Problem("move_before_end");
         }
 
-        var moveAt = new DateTimeOffset(moveDate, TimeOnly.MinValue, TimeSpan.Zero);
         Account? nextAccount = null;
         if (action is "transfer" or "start")
         {
@@ -73,13 +72,13 @@ public static class ServiceChangeEndpoints
             ServiceParty? previous = null;
             if (open is not null)
             {
-                open.EndAt = moveAt;
+                open.EndDate = moveDate;
                 open.EndReading = reading;
                 previous = new ServiceParty(
                     open.AccountId,
                     open.Account.AccountNumber,
                     open.Account.Name,
-                    moveAt,
+                    moveDate,
                     reading);
                 // The unique index allows one open service per location. Close this row
                 // before inserting the next, and commit both writes in this transaction.
@@ -94,7 +93,7 @@ public static class ServiceChangeEndpoints
                     TenantId = current.Id,
                     ServiceLocationId = location.Id,
                     Account = nextAccount,
-                    StartAt = moveAt,
+                    StartDate = moveDate,
                     StartReading = reading
                 });
                 await db.SaveChangesAsync(cancellationToken);
@@ -102,7 +101,7 @@ public static class ServiceChangeEndpoints
                     nextAccount.Id,
                     nextAccount.AccountNumber,
                     nextAccount.Name,
-                    moveAt,
+                    moveDate,
                     reading);
             }
 
@@ -116,9 +115,6 @@ public static class ServiceChangeEndpoints
         }
     }
 
-    private static DateOnly ServiceDate(DateTimeOffset value) =>
-        DateOnly.FromDateTime(value.UtcDateTime);
-
     private static async Task<bool> StartsBeforePreviousEnd(
         WaterFlowDbContext db,
         long locationId,
@@ -126,17 +122,17 @@ public static class ServiceChangeEndpoints
         CancellationToken cancellationToken)
     {
         var ends = await db.AccountServices
-            .Where(link => link.ServiceLocationId == locationId && link.EndAt != null)
-            .Select(link => link.EndAt)
+            .Where(link => link.ServiceLocationId == locationId && link.EndDate != null)
+            .Select(link => link.EndDate)
             .ToListAsync(cancellationToken);
-        DateTimeOffset? lastEnd = null;
+        DateOnly? lastEnd = null;
         foreach (var end in ends)
         {
             if (end is not null && (lastEnd is null || end > lastEnd))
                 lastEnd = end;
         }
 
-        return lastEnd is not null && moveDate < ServiceDate(lastEnd.Value);
+        return lastEnd is not null && moveDate < lastEnd.Value;
     }
 
     private static async Task<ResolvedAccount> ResolveAccountAsync(
@@ -221,7 +217,7 @@ public sealed record ServiceParty(
     long AccountId,
     string AccountNumber,
     string Name,
-    DateTimeOffset At,
+    DateOnly At,
     decimal Reading);
 
 public sealed record ServiceChangeResponse(

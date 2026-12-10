@@ -65,9 +65,9 @@ public class DirectoryIntegrationTests : IClassFixture<WaterFlowApiFactory>
         Assert.Equal("Ada", account.Name);
         Assert.Equal(2, account.Locations.Count);
         Assert.Equal("LOC-2", account.Locations[0].LocationCode);
-        Assert.Null(account.Locations[0].EndAt);
+        Assert.Null(account.Locations[0].EndDate);
         Assert.Equal("LOC-1", account.Locations[1].LocationCode);
-        Assert.Equal(new DateTimeOffset(2026, 6, 1, 0, 0, 0, TimeSpan.Zero), account.Locations[1].EndAt);
+        Assert.Equal(new DateOnly(2026, 6, 1), account.Locations[1].EndDate);
         Assert.Equal("10 River", account.Locations[1].StreetAddress);
     }
 
@@ -176,11 +176,11 @@ public class DirectoryIntegrationTests : IClassFixture<WaterFlowApiFactory>
         Assert.NotNull(first.CurrentAccount);
         Assert.Equal("NA-2", first.CurrentAccount.AccountNumber);
         Assert.Equal("Bea", first.CurrentAccount.Name);
-        Assert.Null(first.CurrentAccount.EndAt);
-        Assert.Equal(new DateTimeOffset(2026, 6, 1, 0, 0, 0, TimeSpan.Zero), first.CurrentAccount.StartAt);
+        Assert.Null(first.CurrentAccount.EndDate);
+        Assert.Equal(new DateOnly(2026, 6, 1), first.CurrentAccount.StartDate);
         var past = Assert.Single(first.PastAccounts);
         Assert.Equal("NA-1", past.AccountNumber);
-        Assert.Equal(new DateTimeOffset(2026, 6, 1, 0, 0, 0, TimeSpan.Zero), past.EndAt);
+        Assert.Equal(new DateOnly(2026, 6, 1), past.EndDate);
 
         var second = await ReadAsync<ServiceLocationDetailResponse>(
             await SendAsync(HttpMethod.Get, $"/service-locations/{seed.SecondLocationId}", token));
@@ -393,22 +393,22 @@ public class DirectoryIntegrationTests : IClassFixture<WaterFlowApiFactory>
                 TenantId = tenantId,
                 AccountId = ada.Id,
                 ServiceLocationId = first.Id,
-                StartAt = new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero),
-                EndAt = new DateTimeOffset(2026, 6, 1, 0, 0, 0, TimeSpan.Zero)
+                StartDate = new DateOnly(2026, 1, 1),
+                EndDate = new DateOnly(2026, 6, 1)
             },
             new AccountService
             {
                 TenantId = tenantId,
                 AccountId = bea.Id,
                 ServiceLocationId = first.Id,
-                StartAt = new DateTimeOffset(2026, 6, 1, 0, 0, 0, TimeSpan.Zero)
+                StartDate = new DateOnly(2026, 6, 1)
             },
             new AccountService
             {
                 TenantId = tenantId,
                 AccountId = ada.Id,
                 ServiceLocationId = second.Id,
-                StartAt = new DateTimeOffset(2026, 2, 1, 0, 0, 0, TimeSpan.Zero)
+                StartDate = new DateOnly(2026, 2, 1)
             });
         await db.SaveChangesAsync();
         return new Seed(ada.Id, bea.Id, first.Id, second.Id);
