@@ -11,6 +11,7 @@ public static class ServiceLocationEndpoints
         var group = app.MapGroup("/service-locations").RequireAuthorization("TenantRead");
         group.MapGet("/", List);
         group.MapGet("/{id:long}", Get);
+        group.MapPost("/", Create).RequireAuthorization("CanWrite");
         group.MapPut("/{id:long}", Update).RequireAuthorization("CanWrite");
     }
 
@@ -112,6 +113,58 @@ public static class ServiceLocationEndpoints
 
         var saved = await FindAsync(db, id, cancellationToken);
         return saved is null ? Results.NotFound() : Results.Ok(Map(saved));
+    }
+
+    private static async Task<IResult> Create(
+        UpdateServiceLocationRequest request,
+        WaterFlowDbContext db,
+        CurrentTenant current,
+        CancellationToken cancellationToken)
+    {
+        if (DirectoryText.MissingTenant(current) is { } missing)
+            return missing;
+
+        var number = DirectoryText.Required(request.LocationCode);
+        var locationType = DirectoryText.Required(request.LocationType);
+        var status = DirectoryText.Required(request.Status);
+        if (number.Length == 0 || locationType.Length == 0 || status.Length == 0)
+            return Results.Json(new ErrorResponse("invalid_location"), statusCode: StatusCodes.Status400BadRequest);
+
+        var taken = await db.ServiceLocations.AnyAsync(
+            item => item.LocationCode.ToLower() == number.ToLower(),
+            cancellationToken);
+        if (taken)
+            return Results.Json(new ErrorResponse("location_number_in_use"), statusCode: StatusCodes.Status409Conflict);
+
+        var location = new ServiceLocation
+        {
+            TenantId = current.Id,
+            LocationCode = number,
+            LocationType = locationType,
+            Status = status,
+            StreetAddress = DirectoryText.Optional(request.StreetAddress),
+            Unit = DirectoryText.Optional(request.Unit),
+            City = DirectoryText.Optional(request.City),
+            State = DirectoryText.Optional(request.State),
+            Zip = DirectoryText.Optional(request.Zip),
+            Apn = DirectoryText.Optional(request.Apn),
+            Route = DirectoryText.Optional(request.Route)
+        };
+        db.ServiceLocations.Add(location);
+
+        try
+        {
+            await db.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateException)
+        {
+            return Results.Json(new ErrorResponse("location_number_in_use"), statusCode: StatusCodes.Status409Conflict);
+        }
+
+        var saved = await FindAsync(db, location.Id, cancellationToken);
+        return saved is null
+            ? Results.NotFound()
+            : Results.Created($"/service-locations/{location.Id}", Map(saved));
     }
 
     private static IQueryable<ServiceLocation> ApplySearch(IQueryable<ServiceLocation> query, string? q)

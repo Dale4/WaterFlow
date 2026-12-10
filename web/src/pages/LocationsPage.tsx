@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Link } from 'react-router'
 import { formatAddress, listServiceLocations, type ServiceLocationListItem } from '../api/directory.ts'
 import { useAuth } from '../auth/auth-context.ts'
+import { canWrite } from '../auth/roles.ts'
 import { ResultTable } from './ResultTable.tsx'
 import { ListResults, SearchPage } from './SearchPage.tsx'
 import { useDirectoryList } from './useDirectoryList.ts'
@@ -27,6 +28,13 @@ export function LocationsPage() {
       lede="Search by location number, street address, or the account that pays for it now."
       query={query}
       onQuery={setQuery}
+      aside={
+        canWrite(profile?.role) ? (
+          <Link className="button" to="/locations/new">
+            New location
+          </Link>
+        ) : null
+      }
     >
       <ListResults
         loading={list.loading}

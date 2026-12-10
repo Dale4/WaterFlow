@@ -5,12 +5,14 @@ export function SearchPage({
   lede,
   query,
   onQuery,
+  aside,
   children,
 }: {
   title: string
   lede: string
   query: string
   onQuery: (value: string) => void
+  aside?: ReactNode
   children: ReactNode
 }) {
   return (
@@ -28,6 +30,7 @@ export function SearchPage({
             onChange={(event) => onQuery(event.target.value)}
           />
         </label>
+        {aside}
       </div>
       {children}
     </section>

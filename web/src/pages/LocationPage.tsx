@@ -150,6 +150,11 @@ export function LocationPage() {
       </Link>
       <h1>{heading}</h1>
       <p className="lede">{detail ? detail.locationCode : 'Service location details'}</p>
+      {detail && canEdit ? (
+        <p>
+          <Link to={`/transfer?location=${detail.id}`}>Transfer, start, or stop service</Link>
+        </p>
+      ) : null}
       {loading ? <p className="hint">Loading…</p> : null}
       {error && !form ? (
         <p className="error" role="alert">

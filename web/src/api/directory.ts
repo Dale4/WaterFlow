@@ -84,11 +84,61 @@ export type ServiceLocationDetail = {
 
 export type ServiceLocationInput = Omit<ServiceLocationDetail, 'id' | 'currentAccount' | 'pastAccounts'>
 
+export type ServiceAction = 'transfer' | 'start' | 'stop'
+
+export type NewAccountInput = {
+  accountNumber: string
+  name: string
+  mailingAddress: string | null
+  mailingCity: string | null
+  mailingState: string | null
+  mailingZip: string | null
+  phone: string | null
+  email: string | null
+}
+
+export type ServiceChangeInput = {
+  serviceLocationId: number
+  action: ServiceAction
+  accountId: number | null
+  newAccount: NewAccountInput | null
+  moveDate: string
+  reading: number
+}
+
+export type ServiceParty = {
+  accountId: number
+  accountNumber: string
+  name: string
+  at: string
+  reading: number
+}
+
+export type ServiceChangeResponse = {
+  serviceLocationId: number
+  locationCode: string
+  action: ServiceAction
+  previous: ServiceParty | null
+  current: ServiceParty | null
+}
+
 const directoryErrors: Record<string, string> = {
   invalid_account: 'Account number, name, and status are required.',
   account_number_in_use: 'That account number is already used.',
+  account_required: 'Choose an account, or create a new one.',
+  account_choice: 'Choose an existing account or create a new one.',
+  account_not_found: 'That account was not found.',
+  same_account: 'That account already pays for this location.',
   invalid_location: 'Location number, location type, and status are required.',
   location_number_in_use: 'That location number is already used.',
+  no_current_service: 'No account pays for this location, so it cannot be transferred or stopped.',
+  service_already_open: 'An account already pays for this location. Transfer or stop that service first.',
+  move_date_required: 'Enter the date.',
+  move_before_start: 'That date is before the current service started.',
+  move_before_end: 'That date is before the previous service ended.',
+  reading_required: 'Enter the meter reading.',
+  invalid_action: 'Choose transfer, start, or stop.',
+  service_conflict: 'This location changed while the service was being saved. Reload it and try again.',
   tenant_required: 'Sign in to a water system first.',
 }
 
@@ -164,6 +214,14 @@ export function updateServiceLocation(token: string, id: number, body: ServiceLo
   return writeJson<ServiceLocationDetail>(`/service-locations/${id}`, token, body)
 }
 
+export function createServiceLocation(token: string, body: ServiceLocationInput) {
+  return sendJson<ServiceLocationDetail>('/service-locations', token, 'POST', body)
+}
+
+export function changeService(token: string, body: ServiceChangeInput) {
+  return sendJson<ServiceChangeResponse>('/service-changes', token, 'POST', body)
+}
+
 function withQuery(path: string, query: string) {
   const term = query.trim()
   return term.length === 0 ? path : `${path}?q=${encodeURIComponent(term)}`
@@ -177,8 +235,12 @@ async function readJson<T>(path: string, token: string): Promise<T> {
   return (await response.json()) as T
 }
 
-async function writeJson<T>(path: string, token: string, body: unknown): Promise<T> {
-  const response = await apiFetch(path, { method: 'PUT', token, body })
+function writeJson<T>(path: string, token: string, body: unknown): Promise<T> {
+  return sendJson<T>(path, token, 'PUT', body)
+}
+
+async function sendJson<T>(path: string, token: string, method: 'POST' | 'PUT', body: unknown): Promise<T> {
+  const response = await apiFetch(path, { method, token, body })
   if (!response.ok) {
     throw new ApiError(response.status, await readErrorCode(response))
   }
