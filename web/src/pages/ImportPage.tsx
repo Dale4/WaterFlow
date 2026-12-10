@@ -36,7 +36,7 @@ const stepCopy: Record<
   'account-services': {
     title: 'Account services',
     description:
-      'Links an account to a service location. LocationNumber, AccountNumber, and StartAt are required. A row whose account or location is missing is listed by its row number.',
+      'Links an account to a service location. LocationNumber, AccountNumber, and StartDate are required. A row whose account or location is missing is listed by its row number.',
     save: 'Save account services',
     singular: 'account service',
     plural: 'account services',

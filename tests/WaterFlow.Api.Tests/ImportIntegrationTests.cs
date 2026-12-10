@@ -23,7 +23,7 @@ public class ImportIntegrationTests : IClassFixture<WaterFlowApiFactory>
         "Route,LocationNumber,StreetAddress,Apn,City,State,ZipCode,LocationType,Status";
 
     private const string ServiceHeader =
-        "LocationNumber,AccountNumber,StartAt,StartReading";
+        "LocationNumber,AccountNumber,StartDate,StartReading";
 
     private readonly WaterFlowApiFactory _factory;
     private readonly HttpClient _client;
@@ -173,7 +173,7 @@ public class ImportIntegrationTests : IClassFixture<WaterFlowApiFactory>
         Assert.Equal(3, result.Errors[1].Row);
         Assert.Contains("Location number LOC-002 was not found.", result.Errors[1].Message, StringComparison.Ordinal);
         Assert.Contains("Account number NA-0002 was not found.", result.Errors[1].Message, StringComparison.Ordinal);
-        Assert.Contains("StartAt 'not-a-date' is not a valid date.", result.Errors[1].Message, StringComparison.Ordinal);
+        Assert.Contains("StartDate 'not-a-date' is not a valid date.", result.Errors[1].Message, StringComparison.Ordinal);
         Assert.Equal(0, await CountAsync<AccountService>(tenantId));
     }
 
@@ -232,7 +232,7 @@ public class ImportIntegrationTests : IClassFixture<WaterFlowApiFactory>
         Assert.Equal(2, services.Count);
         var atFirst = services.Single(item => item.ServiceLocationId == firstLocation.Id);
         Assert.Equal(account.Id, atFirst.AccountId);
-        Assert.Equal(new DateTimeOffset(2027, 1, 1, 0, 0, 0, TimeSpan.Zero), atFirst.StartAt);
+        Assert.Equal(new DateOnly(2027, 1, 1), atFirst.StartDate);
         Assert.Null(atFirst.StartReading);
         var atSecond = services.Single(item => item.ServiceLocationId == secondLocation.Id);
         Assert.Equal(12.5m, atSecond.StartReading);

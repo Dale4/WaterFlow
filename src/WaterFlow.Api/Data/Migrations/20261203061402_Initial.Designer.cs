@@ -238,8 +238,8 @@ namespace WaterFlow.Api.Data.Migrations
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
-                    b.Property<DateTimeOffset?>("EndAt")
-                        .HasColumnType("timestamp with time zone");
+                    b.Property<DateOnly?>("EndDate")
+                        .HasColumnType("date");
 
                     b.Property<decimal?>("EndReading")
                         .HasPrecision(18, 4)
@@ -251,8 +251,8 @@ namespace WaterFlow.Api.Data.Migrations
                     b.Property<long>("ServiceLocationId")
                         .HasColumnType("bigint");
 
-                    b.Property<DateTimeOffset>("StartAt")
-                        .HasColumnType("timestamp with time zone");
+                    b.Property<DateOnly>("StartDate")
+                        .HasColumnType("date");
 
                     b.Property<decimal?>("StartReading")
                         .HasPrecision(18, 4)
@@ -267,7 +267,7 @@ namespace WaterFlow.Api.Data.Migrations
 
                     b.HasIndex("ServiceLocationId")
                         .IsUnique()
-                        .HasFilter("\"EndAt\" IS NULL");
+                        .HasFilter("\"EndDate\" IS NULL");
 
                     b.HasIndex("TenantId");
 

@@ -279,7 +279,7 @@ export function TransferPage() {
                       Pays now:{' '}
                       <Link to={`/accounts/${picked.currentAccount.accountId}`}>{picked.currentAccount.name}</Link>
                       <span className="muted"> {picked.currentAccount.accountNumber}</span>
-                      {` since ${formatWhen(picked.currentAccount.startAt)}`}
+                      {` since ${formatWhen(picked.currentAccount.startDate)}`}
                     </>
                   ) : (
                     'No account pays for this location now.'

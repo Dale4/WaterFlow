@@ -395,9 +395,9 @@ namespace WaterFlow.Api.Data.Migrations
                     TenantId = table.Column<Guid>(type: "uuid", nullable: false),
                     ServiceLocationId = table.Column<long>(type: "bigint", nullable: false),
                     AccountId = table.Column<long>(type: "bigint", nullable: false),
-                    StartAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
+                    StartDate = table.Column<DateOnly>(type: "date", nullable: false),
                     StartReading = table.Column<decimal>(type: "numeric(18,4)", precision: 18, scale: 4, nullable: true),
-                    EndAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
+                    EndDate = table.Column<DateOnly>(type: "date", nullable: true),
                     EndReading = table.Column<decimal>(type: "numeric(18,4)", precision: 18, scale: 4, nullable: true),
                     Notes = table.Column<string>(type: "text", nullable: true),
                     CreatedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false)
@@ -534,7 +534,7 @@ namespace WaterFlow.Api.Data.Migrations
                 table: "AccountServices",
                 column: "ServiceLocationId",
                 unique: true,
-                filter: "\"EndAt\" IS NULL");
+                filter: "\"EndDate\" IS NULL");
 
             migrationBuilder.CreateIndex(
                 name: "IX_AccountServices_TenantId",

@@ -132,9 +132,9 @@ public static class AccountEndpoints
     private static AccountDetailResponse Map(Account account)
     {
         var locations = account.AccountServices
-            .OrderByDescending(link => link.EndAt == null)
+            .OrderByDescending(link => link.EndDate == null)
             .ThenBy(link => link.ServiceLocation.LocationCode, StringComparer.OrdinalIgnoreCase)
-            .ThenByDescending(link => link.StartAt)
+            .ThenByDescending(link => link.StartDate)
             .Select(link => new AccountLocationLink(
                 link.ServiceLocationId,
                 link.ServiceLocation.LocationCode,
@@ -144,8 +144,8 @@ public static class AccountEndpoints
                 link.ServiceLocation.State,
                 link.ServiceLocation.Zip,
                 link.ServiceLocation.Status,
-                link.StartAt,
-                link.EndAt))
+                link.StartDate,
+                link.EndDate))
             .ToList();
 
         return new AccountDetailResponse(
@@ -186,8 +186,8 @@ public sealed record AccountLocationLink(
     string? State,
     string? Zip,
     string Status,
-    DateTimeOffset StartAt,
-    DateTimeOffset? EndAt);
+    DateOnly StartDate,
+    DateOnly? EndDate);
 
 public sealed record AccountDetailResponse(
     long Id,

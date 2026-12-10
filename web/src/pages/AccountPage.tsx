@@ -275,7 +275,7 @@ export function AccountPage() {
               <ResultTable
                 columns={['Number', 'Address', 'Status', 'From', 'Through']}
                 rows={detail.locations.map((location) => ({
-                  key: `${location.serviceLocationId}-${location.startAt}`,
+                  key: `${location.serviceLocationId}-${location.startDate}`,
                   cells: [
                     <Link key={location.serviceLocationId} to={`/locations/${location.serviceLocationId}`}>
                       {location.locationCode}
@@ -288,8 +288,8 @@ export function AccountPage() {
                       location.zip,
                     ),
                     location.status,
-                    formatWhen(location.startAt),
-                    location.endAt ? formatWhen(location.endAt) : <span className="now">Now</span>,
+                    formatWhen(location.startDate),
+                    location.endDate ? formatWhen(location.endDate) : <span className="now">Now</span>,
                   ],
                 }))}
               />

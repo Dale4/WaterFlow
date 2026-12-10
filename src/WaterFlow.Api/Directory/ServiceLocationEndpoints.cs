@@ -36,15 +36,15 @@ public static class ServiceLocationEndpoints
                 location.Zip,
                 location.Status,
                 location.AccountServices
-                    .Where(link => link.EndAt == null)
+                    .Where(link => link.EndDate == null)
                     .Select(link => (long?)link.AccountId)
                     .FirstOrDefault(),
                 location.AccountServices
-                    .Where(link => link.EndAt == null)
+                    .Where(link => link.EndDate == null)
                     .Select(link => link.Account.AccountNumber)
                     .FirstOrDefault(),
                 location.AccountServices
-                    .Where(link => link.EndAt == null)
+                    .Where(link => link.EndDate == null)
                     .Select(link => link.Account.Name)
                     .FirstOrDefault()))
             .ToListAsync(cancellationToken);
@@ -181,7 +181,7 @@ public static class ServiceLocationEndpoints
             || (location.State ?? "").ToLower().Contains(term)
             || (location.Zip ?? "").ToLower().Contains(term)
             || location.AccountServices.Any(link =>
-                link.EndAt == null
+                link.EndDate == null
                 && (link.Account.Name.ToLower().Contains(term)
                     || link.Account.AccountNumber.ToLower().Contains(term))));
     }
@@ -201,14 +201,14 @@ public static class ServiceLocationEndpoints
     private static ServiceLocationDetailResponse Map(ServiceLocation location)
     {
         var current = location.AccountServices
-            .Where(link => link.EndAt == null)
-            .OrderByDescending(link => link.StartAt)
+            .Where(link => link.EndDate == null)
+            .OrderByDescending(link => link.StartDate)
             .FirstOrDefault();
 
         var past = location.AccountServices
-            .Where(link => link.EndAt != null)
-            .OrderByDescending(link => link.EndAt)
-            .ThenByDescending(link => link.StartAt)
+            .Where(link => link.EndDate != null)
+            .OrderByDescending(link => link.EndDate)
+            .ThenByDescending(link => link.StartDate)
             .Select(MapLink)
             .ToList();
 
@@ -229,7 +229,7 @@ public static class ServiceLocationEndpoints
     }
 
     private static AccountServiceLink MapLink(AccountService link) =>
-        new(link.AccountId, link.Account.AccountNumber, link.Account.Name, link.StartAt, link.EndAt);
+        new(link.AccountId, link.Account.AccountNumber, link.Account.Name, link.StartDate, link.EndDate);
 }
 
 public sealed record ServiceLocationListItem(
@@ -249,8 +249,8 @@ public sealed record AccountServiceLink(
     long AccountId,
     string AccountNumber,
     string Name,
-    DateTimeOffset StartAt,
-    DateTimeOffset? EndAt);
+    DateOnly StartDate,
+    DateOnly? EndDate);
 
 public sealed record ServiceLocationDetailResponse(
     long Id,

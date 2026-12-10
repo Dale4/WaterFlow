@@ -239,7 +239,7 @@ export function LocationPage() {
                 </div>
                 <div>
                   <dt>Since</dt>
-                  <dd>{formatWhen(detail.currentAccount.startAt)}</dd>
+                  <dd>{formatWhen(detail.currentAccount.startDate)}</dd>
                 </div>
               </dl>
             ) : (
@@ -255,13 +255,13 @@ export function LocationPage() {
               <ResultTable
                 columns={['Account', 'From', 'To']}
                 rows={detail.pastAccounts.map((account) => ({
-                  key: `${account.accountId}-${account.startAt}`,
+                  key: `${account.accountId}-${account.startDate}`,
                   cells: [
                     <Link key={account.accountId} to={`/accounts/${account.accountId}`}>
                       {account.name} <span className="muted">{account.accountNumber}</span>
                     </Link>,
-                    formatWhen(account.startAt),
-                    formatWhen(account.endAt),
+                    formatWhen(account.startDate),
+                    formatWhen(account.endDate),
                   ],
                 }))}
               />

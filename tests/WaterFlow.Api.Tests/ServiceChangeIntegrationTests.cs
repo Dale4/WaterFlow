@@ -48,16 +48,16 @@ public class ServiceChangeIntegrationTests : IClassFixture<WaterFlowApiFactory>
 
         var links = await LinksAsync(tenantId, seed.FirstLocationId);
         Assert.Equal(2, links.Count);
-        var closed = Assert.Single(links, link => link.EndAt != null);
-        var opened = Assert.Single(links, link => link.EndAt == null);
+        var closed = Assert.Single(links, link => link.EndDate != null);
+        var opened = Assert.Single(links, link => link.EndDate == null);
         Assert.Equal(seed.AdaId, closed.AccountId);
         Assert.Equal(10m, closed.StartReading);
         Assert.Equal(18m, closed.EndReading);
-        Assert.Equal(moveDate, DateOnly.FromDateTime(closed.EndAt!.Value.UtcDateTime));
+        Assert.Equal(moveDate, closed.EndDate);
         Assert.Equal(seed.BeaId, opened.AccountId);
-        Assert.Equal(closed.EndAt, opened.StartAt);
+        Assert.Equal(closed.EndDate, opened.StartDate);
         Assert.Equal(closed.EndReading, opened.StartReading);
-        Assert.Null(opened.EndAt);
+        Assert.Null(opened.EndDate);
         Assert.Empty(await LinksAsync(tenantId, seed.SecondLocationId));
     }
 
@@ -84,7 +84,7 @@ public class ServiceChangeIntegrationTests : IClassFixture<WaterFlowApiFactory>
         Assert.Equal("555-0133", account.Phone);
         Assert.Equal(tenantId, account.TenantId);
 
-        var opened = Assert.Single(await LinksAsync(tenantId, seed.FirstLocationId), link => link.EndAt == null);
+        var opened = Assert.Single(await LinksAsync(tenantId, seed.FirstLocationId), link => link.EndDate == null);
         Assert.Equal(account.Id, opened.AccountId);
         Assert.Equal(15m, opened.StartReading);
     }
@@ -104,21 +104,21 @@ public class ServiceChangeIntegrationTests : IClassFixture<WaterFlowApiFactory>
         var closed = Assert.Single(await LinksAsync(tenantId, seed.FirstLocationId));
         Assert.Equal(10m, closed.StartReading);
         Assert.Equal(20m, closed.EndReading);
-        Assert.NotNull(closed.EndAt);
+        Assert.NotNull(closed.EndDate);
 
         var tooEarly = await SendAsync(
             token,
             Change(seed.FirstLocationId, "start", seed.BeaId, null, new DateOnly(2026, 3, 1), 20m));
         Assert.Equal(HttpStatusCode.BadRequest, tooEarly.StatusCode);
         Assert.Equal("move_before_end", await ReadErrorAsync(tooEarly));
-        Assert.DoesNotContain(await LinksAsync(tenantId, seed.FirstLocationId), link => link.EndAt == null);
+        Assert.DoesNotContain(await LinksAsync(tenantId, seed.FirstLocationId), link => link.EndDate == null);
 
         var started = await ReadAsync<ServiceChangeResponse>(await SendAsync(
             token,
             Change(seed.FirstLocationId, "start", seed.BeaId, null, new DateOnly(2026, 4, 1), 20m)));
         Assert.Equal("Bea", started.Current?.Name);
         Assert.Null(started.Previous);
-        var open = Assert.Single(await LinksAsync(tenantId, seed.FirstLocationId), link => link.EndAt == null);
+        var open = Assert.Single(await LinksAsync(tenantId, seed.FirstLocationId), link => link.EndDate == null);
         Assert.Equal(seed.BeaId, open.AccountId);
         Assert.Equal(20m, open.StartReading);
 
@@ -127,7 +127,7 @@ public class ServiceChangeIntegrationTests : IClassFixture<WaterFlowApiFactory>
             Change(seed.SecondLocationId, "start", seed.AdaId, null, new DateOnly(2026, 5, 1), 0m)));
         Assert.Equal("LOC-2", second.LocationCode);
         Assert.Equal(0m, second.Current?.Reading);
-        Assert.Single(await LinksAsync(tenantId, seed.SecondLocationId), link => link.EndAt == null);
+        Assert.Single(await LinksAsync(tenantId, seed.SecondLocationId), link => link.EndDate == null);
     }
 
     [Fact]
@@ -163,7 +163,7 @@ public class ServiceChangeIntegrationTests : IClassFixture<WaterFlowApiFactory>
         Assert.Equal("reading_required", await ReadErrorAsync(missingReading));
 
         var open = Assert.Single(await LinksAsync(tenantId, seed.FirstLocationId));
-        Assert.Null(open.EndAt);
+        Assert.Null(open.EndDate);
         Assert.Equal(10m, open.StartReading);
         Assert.Null(open.EndReading);
         Assert.Equal(2, await CountAccountsAsync(tenantId));
@@ -237,7 +237,7 @@ public class ServiceChangeIntegrationTests : IClassFixture<WaterFlowApiFactory>
         Assert.Equal(HttpStatusCode.Forbidden, create.StatusCode);
 
         var open = Assert.Single(await LinksAsync(tenantId, seed.FirstLocationId));
-        Assert.Null(open.EndAt);
+        Assert.Null(open.EndDate);
     }
 
     private static ServiceChangeRequest Change(
@@ -293,7 +293,7 @@ public class ServiceChangeIntegrationTests : IClassFixture<WaterFlowApiFactory>
             TenantId = tenantId,
             AccountId = ada.Id,
             ServiceLocationId = first.Id,
-            StartAt = new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero),
+            StartDate = new DateOnly(2026, 1, 1),
             StartReading = 10m
         });
         await db.SaveChangesAsync();
