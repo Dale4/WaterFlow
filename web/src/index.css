@@ -239,6 +239,11 @@ h2 {
   color: #fff;
 }
 
+.tabs button:disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
+}
+
 .toolbar {
   display: flex;
   justify-content: space-between;
@@ -399,6 +404,20 @@ button.danger {
   font-weight: 650;
 }
 
+.page a.button {
+  display: inline-block;
+  background: #1f6b4a;
+  color: #fff;
+  text-decoration: none;
+  font-weight: 600;
+  padding: 0.55rem 0.8rem;
+  border-radius: 4px;
+}
+
+.page a.button:hover {
+  text-decoration: none;
+}
+
 .back {
   display: inline-block;
   margin-bottom: 0.75rem;
@@ -469,6 +488,53 @@ input:disabled {
 
 .record-section .hint {
   margin-bottom: 0.75rem;
+}
+
+form.record.stack {
+  grid-template-columns: minmax(0, 36rem);
+}
+
+.choice-group {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.45rem;
+}
+
+.choice-group legend {
+  font-weight: 650;
+  padding: 0;
+}
+
+.pick-list {
+  display: grid;
+  gap: 0.35rem;
+  margin-top: 0.65rem;
+}
+
+.pick-list button {
+  text-align: left;
+}
+
+.pick-list button:disabled {
+  cursor: not-allowed;
+}
+
+.selected {
+  margin-top: 0.65rem;
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  align-items: start;
+  background: #f7faf8;
+  border: 1px solid #d5ded8;
+  border-radius: 6px;
+  padding: 0.75rem 0.9rem;
+}
+
+.selected p {
+  margin: 0.15rem 0 0;
 }
 
 @media (max-width: 40rem) {

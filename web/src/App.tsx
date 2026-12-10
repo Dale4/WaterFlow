@@ -7,8 +7,10 @@ import { AccountsPage } from './pages/AccountsPage.tsx'
 import { AdminPage } from './pages/AdminPage.tsx'
 import { HomePage } from './pages/HomePage.tsx'
 import { ImportPage } from './pages/ImportPage.tsx'
+import { LocationCreatePage } from './pages/LocationCreatePage.tsx'
 import { LocationPage } from './pages/LocationPage.tsx'
 import { LocationsPage } from './pages/LocationsPage.tsx'
+import { TransferPage } from './pages/TransferPage.tsx'
 import { LoginPage } from './pages/LoginPage.tsx'
 import { ProfilePage } from './pages/ProfilePage.tsx'
 import { SettingsPage } from './pages/SettingsPage.tsx'
@@ -46,11 +48,27 @@ export default function App() {
               }
             />
             <Route
+              path="/locations/new"
+              element={
+                <RequireWriter>
+                  <LocationCreatePage />
+                </RequireWriter>
+              }
+            />
+            <Route
               path="/locations/:locationId"
               element={
                 <RequireAuth>
                   <LocationPage />
                 </RequireAuth>
+              }
+            />
+            <Route
+              path="/transfer"
+              element={
+                <RequireWriter>
+                  <TransferPage />
+                </RequireWriter>
               }
             />
             <Route

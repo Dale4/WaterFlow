@@ -43,6 +43,7 @@ export function TopBar() {
         </NavLink>
         {profile?.tenantId ? <NavLink to="/accounts">Accounts</NavLink> : null}
         {profile?.tenantId ? <NavLink to="/locations">Locations</NavLink> : null}
+        {profile?.tenantId && canImport ? <NavLink to="/transfer">Transfer</NavLink> : null}
         {canImport ? <NavLink to="/import">Import</NavLink> : null}
         {isAdmin ? <NavLink to="/admin">Administration</NavLink> : null}
       </nav>
