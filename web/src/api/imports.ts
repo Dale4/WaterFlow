@@ -1,6 +1,6 @@
 import { ApiError, apiFetch, apiUpload, readErrorCode } from './client.ts'
 
-export type ImportKind = 'accounts' | 'service-locations' | 'account-services'
+export type ImportKind = 'accounts' | 'service-locations' | 'meters' | 'account-services'
 
 export type ImportRowError = {
   row: number
@@ -18,6 +18,7 @@ export type ImportStatus = {
   accountCount: number
   serviceLocationCount: number
   accountServiceCount: number
+  meterCount: number
 }
 
 const errorText: Record<string, string> = {

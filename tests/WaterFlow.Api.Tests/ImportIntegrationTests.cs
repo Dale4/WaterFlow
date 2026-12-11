@@ -25,6 +25,9 @@ public class ImportIntegrationTests : IClassFixture<WaterFlowApiFactory>
     private const string ServiceHeader =
         "LocationNumber,AccountNumber,StartDate,StartReading";
 
+    private const string MeterHeader =
+        "SerialNo,Make,Model,Size,Type,RegisterDigits,Unit,Multiplier,Status,PurchaseDate,LocationNumber,InstallDate,InstallReading";
+
     private readonly WaterFlowApiFactory _factory;
     private readonly HttpClient _client;
 
@@ -284,6 +287,198 @@ public class ImportIntegrationTests : IClassFixture<WaterFlowApiFactory>
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         Assert.Equal("file_required", await ReadErrorAsync(response));
     }
+
+    [Fact]
+    public async Task PreviewMeters_DoesNotSave()
+    {
+        var (tenantId, token) = await SignInAsync();
+        await SaveLocationAsync(token, "LOC-076");
+
+        var response = await UploadAsync(token, "/imports/meters/preview", MeterFile(
+            "EX-10076,Zenner,ZSUR,2 in,ultrasonic,6,gallons,10,installed,,LOC-076,1/1/2027,0"));
+        var result = await ReadResultAsync(response);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal(1, result.GoodRows);
+        Assert.Equal(0, result.ErrorRows);
+        Assert.Equal(0, result.SavedRows);
+        Assert.Equal(0, await CountAsync<Meter>(tenantId));
+        Assert.Equal(0, await CountAsync<MeterInstallation>(tenantId));
+    }
+
+    [Fact]
+    public async Task CommitMeters_BeforeLocations_ListsTheMissingLocationAndSavesNothing()
+    {
+        var (tenantId, token) = await SignInAsync();
+        var csv = MeterFile(
+            "EX-10001,Zenner,ZSUR,5/8 x 3/4 in,ultrasonic,7,gallons,1,installed,,LOC-001,2027-01-01,0",
+            "EX-19001,Zenner,ZSUR,5/8 x 3/4 in,ultrasonic,7,gallons,1,in stock,,,,");
+
+        var response = await UploadAsync(token, "/imports/meters", csv);
+        var result = await ReadResultAsync(response);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal(1, result.GoodRows);
+        Assert.Equal(1, result.ErrorRows);
+        Assert.Equal(0, result.SavedRows);
+        Assert.Equal(2, result.Errors[0].Row);
+        Assert.Contains("Location number LOC-001 was not found.", result.Errors[0].Message, StringComparison.Ordinal);
+        Assert.Equal(0, await CountAsync<Meter>(tenantId));
+        Assert.Equal(0, await CountAsync<MeterInstallation>(tenantId));
+    }
+
+    [Fact]
+    public async Task CommitMeters_AfterLocations_SavesInstalledMeterAndSpare()
+    {
+        var (tenantId, token) = await SignInAsync();
+        await SaveLocationAsync(token, "LOC-076");
+        await SaveLocationAsync(token, "LOC-080");
+        var csv = MeterFile(
+            "EX-10076,Zenner,ZSUR,2 in,ultrasonic,6,gallons,10,installed,,LOC-076,1/1/2027,0",
+            "EX-10080,Zenner,ZSUR,1 in,ultrasonic,7,gallons,1,installed,,LOC-080,2027-01-01,0",
+            "EX-19001,Zenner,ZSUR,5/8 x 3/4 in,ultrasonic,7,gallons,1,in stock,,,,");
+
+        var response = await UploadAsync(token, "/imports/meters", csv);
+        var result = await ReadResultAsync(response);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal(3, result.SavedRows);
+        Assert.Equal(0, await CountAsync<Account>(tenantId));
+
+        await using var scope = _factory.Services.CreateAsyncScope();
+        var current = scope.ServiceProvider.GetRequiredService<CurrentTenant>();
+        var db = scope.ServiceProvider.GetRequiredService<WaterFlowDbContext>();
+        current.Id = tenantId;
+        var large = await db.Meters.SingleAsync(meter => meter.SerialNo == "EX-10076");
+        Assert.Equal("EX-10076", large.SerialNoNormalized);
+        Assert.Equal("Zenner", large.Make);
+        Assert.Equal("ZSUR", large.Model);
+        Assert.Equal("2 in", large.Size);
+        Assert.Equal("ultrasonic", large.Type);
+        Assert.Equal(6, large.RegisterDigits);
+        Assert.Equal("gallons", large.Unit);
+        Assert.Equal(10m, large.Multiplier);
+        Assert.Equal("installed", large.Status);
+        Assert.Null(large.PurchaseDate);
+        var largeLocation = await db.ServiceLocations.SingleAsync(location => location.LocationCode == "LOC-076");
+        var largeInstall = await db.MeterInstallations.SingleAsync(installation => installation.MeterId == large.Id);
+        Assert.Equal(largeLocation.Id, largeInstall.ServiceLocationId);
+        Assert.Equal(new DateTimeOffset(2027, 1, 1, 8, 0, 0, TimeSpan.Zero), largeInstall.StartAt);
+        Assert.Equal(0m, largeInstall.InstallReading);
+        Assert.Null(largeInstall.EndAt);
+
+        var oneInch = await db.Meters.SingleAsync(meter => meter.SerialNo == "EX-10080");
+        Assert.Equal("1 in", oneInch.Size);
+        Assert.Equal(7, oneInch.RegisterDigits);
+        Assert.Equal(1m, oneInch.Multiplier);
+
+        var spare = await db.Meters.SingleAsync(meter => meter.SerialNo == "EX-19001");
+        Assert.Equal("in stock", spare.Status);
+        Assert.Equal(0, await db.MeterInstallations.CountAsync(installation => installation.MeterId == spare.Id));
+        Assert.Equal(2, await db.MeterInstallations.CountAsync());
+
+        var status = await StatusAsync(token);
+        Assert.Equal(3, status.MeterCount);
+        Assert.Equal(2, status.ServiceLocationCount);
+    }
+
+    [Fact]
+    public async Task CommitMeters_WithOneBadRow_SavesNothing()
+    {
+        var (tenantId, token) = await SignInAsync();
+        await SaveLocationAsync(token, "LOC-001");
+        var csv = MeterFile(
+            "EX-10001,Zenner,ZSUR,5/8 x 3/4 in,ultrasonic,7,gallons,1,installed,,LOC-001,1/1/2027,0",
+            "EX-10001,Zenner,ZSUR,5/8 x 3/4 in,ultrasonic,7,gallons,1,installed,,LOC-404,not-a-date,",
+            "EX-19001,Zenner,ZSUR,5/8 x 3/4 in,ultrasonic,7,gallons,1,in stock,,LOC-001,,");
+
+        var response = await UploadAsync(token, "/imports/meters", csv);
+        var result = await ReadResultAsync(response);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal(2, result.GoodRows);
+        Assert.Equal(1, result.ErrorRows);
+        Assert.Equal(0, result.SavedRows);
+        Assert.Contains(result.Errors, error =>
+            error.Row == 3
+            && error.Message.Contains("Serial number EX-10001 for Zenner is already used on row 2.", StringComparison.Ordinal)
+            && error.Message.Contains("Location number LOC-404 was not found.", StringComparison.Ordinal)
+            && error.Message.Contains("InstallDate 'not-a-date' is not a valid date.", StringComparison.Ordinal)
+            && error.Message.Contains("InstallReading is required for an installed meter.", StringComparison.Ordinal));
+        Assert.Equal(0, await CountAsync<Meter>(tenantId));
+        Assert.Equal(0, await CountAsync<MeterInstallation>(tenantId));
+    }
+
+    [Fact]
+    public async Task CommitMeters_StatusOtherThanInstalled_LeavesTheInstallationBlank()
+    {
+        var (tenantId, token) = await SignInAsync();
+        await SaveLocationAsync(token, "LOC-001");
+        var csv = MeterFile(
+            "EX-19001,Zenner,ZSUR,5/8 x 3/4 in,ultrasonic,7,gallons,1,in stock,,LOC-001,1/1/2027,12",
+            "EX-19002,Zenner,ZSUR,5/8 x 3/4 in,ultrasonic,7,gallons,1,received,,,,");
+
+        var response = await UploadAsync(token, "/imports/meters", csv);
+        var result = await ReadResultAsync(response);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal(2, result.SavedRows);
+        Assert.Equal(2, await CountAsync<Meter>(tenantId));
+        Assert.Equal(0, await CountAsync<MeterInstallation>(tenantId));
+    }
+
+    [Fact]
+    public async Task CommitMeters_StoresInstallDateAsPacificMidnightUtc()
+    {
+        var (tenantId, token) = await SignInAsync();
+        await SaveLocationAsync(token, "LOC-001");
+        await SaveLocationAsync(token, "LOC-002");
+        var csv = MeterFile(
+            "EX-10001,Zenner,ZSUR,5/8 x 3/4 in,ultrasonic,7,gallons,1,installed,,LOC-001,2027-01-01,0",
+            "EX-10002,Zenner,ZSUR,5/8 x 3/4 in,ultrasonic,7,gallons,1,installed,,LOC-002,2027-07-01,0");
+
+        Assert.Equal(HttpStatusCode.OK, (await UploadAsync(token, "/imports/meters", csv)).StatusCode);
+
+        await using var scope = _factory.Services.CreateAsyncScope();
+        var current = scope.ServiceProvider.GetRequiredService<CurrentTenant>();
+        var db = scope.ServiceProvider.GetRequiredService<WaterFlowDbContext>();
+        current.Id = tenantId;
+        var winter = await db.MeterInstallations.SingleAsync(installation => installation.Meter.SerialNo == "EX-10001");
+        var summer = await db.MeterInstallations.SingleAsync(installation => installation.Meter.SerialNo == "EX-10002");
+        Assert.Equal(new DateTimeOffset(2027, 1, 1, 8, 0, 0, TimeSpan.Zero), winter.StartAt);
+        Assert.Equal(new DateTimeOffset(2027, 7, 1, 7, 0, 0, TimeSpan.Zero), summer.StartAt);
+    }
+
+    [Fact]
+    public async Task CommitMeters_WhenLocationAlreadyHasAMeter_SavesNothing()
+    {
+        var (tenantId, token) = await SignInAsync();
+        await SaveLocationAsync(token, "LOC-001");
+        var first = MeterFile("EX-10001,Zenner,ZSUR,5/8 x 3/4 in,ultrasonic,7,gallons,1,installed,,LOC-001,1/1/2027,0");
+        Assert.Equal(HttpStatusCode.OK, (await UploadAsync(token, "/imports/meters", first)).StatusCode);
+
+        var second = MeterFile(
+            "ex-10001,zenner,ZSUR,5/8 x 3/4 in,ultrasonic,7,gallons,1,installed,,LOC-001,2027-02-01,1",
+            "EX-19002,Zenner,ZSUR,5/8 x 3/4 in,ultrasonic,7,gallons,1,in stock,,,,");
+        var response = await UploadAsync(token, "/imports/meters", second);
+        var result = await ReadResultAsync(response);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal(0, result.SavedRows);
+        Assert.Contains(result.Errors, error =>
+            error.Row == 2 && error.Message.Contains("Serial number ex-10001 for zenner already exists.", StringComparison.Ordinal));
+        Assert.Equal(1, await CountAsync<Meter>(tenantId));
+        Assert.Equal(1, await CountAsync<MeterInstallation>(tenantId));
+    }
+
+    private async Task SaveLocationAsync(string token, string code)
+    {
+        var csv = LocationHeader + $"\n1,{code},1 Main,apn,Gilroy,California,95020,house,Active\n";
+        Assert.Equal(HttpStatusCode.OK, (await UploadAsync(token, "/imports/service-locations", csv)).StatusCode);
+    }
+
+    private static string MeterFile(params string[] rows) =>
+        MeterHeader + "\n" + string.Join("\n", rows) + "\n";
 
     private async Task SaveParentsAsync(string token)
     {
