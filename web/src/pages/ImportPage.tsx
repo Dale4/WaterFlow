@@ -33,6 +33,14 @@ const stepCopy: Record<
     singular: 'service location',
     plural: 'service locations',
   },
+  meters: {
+    title: 'Meters',
+    description:
+      'Meters from the route sheet or the vendor shipping list. SerialNo and Make identify the meter. An installed row looks up LocationNumber and records the installation at midnight Pacific time. Any other status, including in stock, saves the meter and leaves the installation blank. Dates use YYYY-MM-DD or M/D/YYYY.',
+    save: 'Save meters',
+    singular: 'meter',
+    plural: 'meters',
+  },
   'account-services': {
     title: 'Account services',
     description:
@@ -54,6 +62,19 @@ function loadedText(count: number | null, failed: boolean, singular: string, plu
     return failed ? 'Loaded count is unavailable.' : 'Checking what is already loaded…'
   }
   return `${count} ${count === 1 ? singular : plural} loaded`
+}
+
+function meterLock(status: ImportStatus | null, failed: boolean) {
+  if (failed) {
+    return 'This step opens once service locations have loaded.'
+  }
+  if (!status) {
+    return 'Checking service locations…'
+  }
+  if (status.serviceLocationCount > 0) {
+    return null
+  }
+  return 'Load service locations first. An installed meter looks up a location number.'
 }
 
 function accountServiceLock(status: ImportStatus | null, failed: boolean) {
@@ -110,9 +131,10 @@ export function ImportPage() {
     <section className="page">
       <h1>Import data</h1>
       <p className="lede">
-        Load accounts and service locations in either order. Account services come last, because each row looks up an
-        account and a location that are already loaded. Each file is checked before it is saved. When any row has an
-        error, the whole file stays out so you can fix it and upload it again.
+        Load accounts and service locations in either order. Meters come after service locations, because an installed
+        meter looks up a location. Account services come after both accounts and service locations. Each file is
+        checked before it is saved. When any row has an error, the whole file stays out so you can fix it and upload it
+        again.
       </p>
       {statusError ? (
         <p className="error" role="alert">
@@ -137,6 +159,14 @@ export function ImportPage() {
             'service location',
             'service locations',
           )}
+          onSaved={() => setVersion((current) => current + 1)}
+        />
+        <ImportStep
+          kind="meters"
+          token={token}
+          enabled={(status?.serviceLocationCount ?? 0) > 0}
+          lockReason={meterLock(status, statusError !== null)}
+          loaded={loadedText(status ? status.meterCount : null, statusError !== null, 'meter', 'meters')}
           onSaved={() => setVersion((current) => current + 1)}
         />
         <ImportStep

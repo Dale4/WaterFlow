@@ -5,6 +5,7 @@ export function SearchPage({
   lede,
   query,
   onQuery,
+  placeholder = 'Number, name, or address',
   aside,
   children,
 }: {
@@ -12,6 +13,7 @@ export function SearchPage({
   lede: string
   query: string
   onQuery: (value: string) => void
+  placeholder?: string
   aside?: ReactNode
   children: ReactNode
 }) {
@@ -25,7 +27,7 @@ export function SearchPage({
           <input
             type="search"
             value={query}
-            placeholder="Number, name, or address"
+            placeholder={placeholder}
             autoComplete="off"
             onChange={(event) => onQuery(event.target.value)}
           />

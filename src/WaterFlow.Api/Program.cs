@@ -39,6 +39,7 @@ app.MapPlatformAdminEndpoints();
 app.MapImportEndpoints();
 app.MapAccountEndpoints();
 app.MapServiceLocationEndpoints();
+app.MapMeterEndpoints();
 app.MapServiceChangeEndpoints();
 
 await DatabaseStartup.ApplyAsync(app);

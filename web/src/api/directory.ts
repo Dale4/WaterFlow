@@ -44,6 +44,22 @@ export type AccountDetail = {
 
 export type AccountInput = Omit<AccountDetail, 'id' | 'locations'>
 
+export type MeterListItem = {
+  id: number
+  serialNo: string
+  make: string
+  model: string | null
+  size: string | null
+  status: string
+  serviceLocationId: number | null
+  locationCode: string | null
+  streetAddress: string | null
+  unit: string | null
+  city: string | null
+  state: string | null
+  zip: string | null
+}
+
 export type ServiceLocationListItem = {
   id: number
   locationCode: string
@@ -200,6 +216,10 @@ export function getAccount(token: string, id: number) {
 
 export function updateAccount(token: string, id: number, body: AccountInput) {
   return writeJson<AccountDetail>(`/accounts/${id}`, token, body)
+}
+
+export function listMeters(token: string, query: string) {
+  return readJson<MeterListItem[]>(withQuery('/meters', query), token)
 }
 
 export function listServiceLocations(token: string, query: string) {
