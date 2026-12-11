@@ -54,6 +54,59 @@ public class DirectoryIntegrationTests : IClassFixture<WaterFlowApiFactory>
     }
 
     [Fact]
+    public async Task ListMeters_ShowsTheOpenInstallationAndSearches()
+    {
+        var (tenantId, token) = await SignInAsync();
+        var seed = await SeedAsync(tenantId);
+        await SeedMetersAsync(tenantId, seed.FirstLocationId, seed.SecondLocationId);
+
+        var all = await ReadAsync<MeterListItem[]>(await SendAsync(HttpMethod.Get, "/meters", token));
+        Assert.Equal(["EX-10001", "EX-10002", "EX-10076", "EX-19001"], all.Select(row => row.SerialNo).ToArray());
+
+        var installed = all[0];
+        Assert.Equal("Zenner", installed.Make);
+        Assert.Equal("ZSUR", installed.Model);
+        Assert.Equal("5/8 x 3/4 in", installed.Size);
+        Assert.Equal("installed", installed.Status);
+        Assert.Equal(seed.FirstLocationId, installed.ServiceLocationId);
+        Assert.Equal("LOC-1", installed.LocationCode);
+        Assert.Equal("10 River", installed.StreetAddress);
+        Assert.Equal("Gilroy", installed.City);
+
+        Assert.Equal("removed", all[1].Status);
+        Assert.Null(all[1].ServiceLocationId);
+        Assert.Null(all[1].LocationCode);
+
+        Assert.Equal("2 in", all[2].Size);
+        Assert.Equal(seed.SecondLocationId, all[2].ServiceLocationId);
+        Assert.Equal("11 River", all[2].StreetAddress);
+        Assert.Equal("B", all[2].Unit);
+
+        Assert.Equal("in stock", all[3].Status);
+        Assert.Null(all[3].ServiceLocationId);
+
+        var bySerial = await ReadAsync<MeterListItem[]>(await SendAsync(HttpMethod.Get, "/meters?q=ex-10076", token));
+        Assert.Equal("EX-10076", Assert.Single(bySerial).SerialNo);
+
+        var bySize = await ReadAsync<MeterListItem[]>(await SendAsync(HttpMethod.Get, "/meters?q=2%20in", token));
+        Assert.Equal("EX-10076", Assert.Single(bySize).SerialNo);
+
+        var byStreet = await ReadAsync<MeterListItem[]>(await SendAsync(HttpMethod.Get, "/meters?q=10%20river", token));
+        Assert.Equal("EX-10001", Assert.Single(byStreet).SerialNo);
+
+        var byLocation = await ReadAsync<MeterListItem[]>(await SendAsync(HttpMethod.Get, "/meters?q=loc-2", token));
+        Assert.Equal("EX-10076", Assert.Single(byLocation).SerialNo);
+
+        var byStock = await ReadAsync<MeterListItem[]>(await SendAsync(HttpMethod.Get, "/meters?q=%20stock%20", token));
+        Assert.Equal("EX-19001", Assert.Single(byStock).SerialNo);
+
+        var (otherTenant, _) = await SignInAsync();
+        await SeedSpareMeterAsync(otherTenant);
+        var still = await ReadAsync<MeterListItem[]>(await SendAsync(HttpMethod.Get, "/meters", token));
+        Assert.Equal(4, still.Length);
+    }
+
+    [Fact]
     public async Task GetAccount_ListsLinkedLocations()
     {
         var (tenantId, token) = await SignInAsync();
@@ -413,6 +466,71 @@ public class DirectoryIntegrationTests : IClassFixture<WaterFlowApiFactory>
         await db.SaveChangesAsync();
         return new Seed(ada.Id, bea.Id, first.Id, second.Id);
     }
+
+    private async Task SeedMetersAsync(Guid tenantId, long firstLocationId, long secondLocationId)
+    {
+        await using var scope = _factory.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<WaterFlowDbContext>();
+        var installed = SampleMeter(tenantId, "EX-10001", "5/8 x 3/4 in", "installed");
+        var removed = SampleMeter(tenantId, "EX-10002", "5/8 x 3/4 in", "removed");
+        var large = SampleMeter(tenantId, "EX-10076", "2 in", "installed");
+        var spare = SampleMeter(tenantId, "EX-19001", "5/8 x 3/4 in", "in stock");
+        db.Meters.AddRange(installed, removed, large, spare);
+        await db.SaveChangesAsync();
+
+        db.MeterInstallations.AddRange(
+            new MeterInstallation
+            {
+                TenantId = tenantId,
+                MeterId = installed.Id,
+                ServiceLocationId = firstLocationId,
+                StartAt = new DateTimeOffset(2027, 1, 1, 8, 0, 0, TimeSpan.Zero),
+                InstallReading = 0
+            },
+            new MeterInstallation
+            {
+                TenantId = tenantId,
+                MeterId = removed.Id,
+                ServiceLocationId = firstLocationId,
+                StartAt = new DateTimeOffset(2026, 1, 1, 8, 0, 0, TimeSpan.Zero),
+                EndAt = new DateTimeOffset(2026, 6, 1, 7, 0, 0, TimeSpan.Zero),
+                InstallReading = 0,
+                FinalReading = 100
+            },
+            new MeterInstallation
+            {
+                TenantId = tenantId,
+                MeterId = large.Id,
+                ServiceLocationId = secondLocationId,
+                StartAt = new DateTimeOffset(2027, 1, 1, 8, 0, 0, TimeSpan.Zero),
+                InstallReading = 0
+            });
+        await db.SaveChangesAsync();
+    }
+
+    private async Task SeedSpareMeterAsync(Guid tenantId)
+    {
+        await using var scope = _factory.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<WaterFlowDbContext>();
+        db.Meters.Add(SampleMeter(tenantId, "EX-19001", "5/8 x 3/4 in", "in stock"));
+        await db.SaveChangesAsync();
+    }
+
+    private static Meter SampleMeter(Guid tenantId, string serial, string size, string status) =>
+        new()
+        {
+            TenantId = tenantId,
+            Make = "Zenner",
+            Model = "ZSUR",
+            Size = size,
+            Type = "ultrasonic",
+            SerialNo = serial,
+            SerialNoNormalized = serial,
+            RegisterDigits = size == "2 in" ? 6 : 7,
+            Unit = "gallons",
+            Multiplier = size == "2 in" ? 10 : 1,
+            Status = status
+        };
 
     private async Task<(Guid TenantId, string Token)> SignInAsync(
         MemberRole role = MemberRole.BillingClerk,
