@@ -29,6 +29,10 @@ public static class ImportEndpoints
             Preview(request, db, current, DataImport.PreviewMetersAsync, cancellationToken));
         group.MapPost("/meters", (HttpRequest request, WaterFlowDbContext db, CurrentTenant current, CancellationToken cancellationToken) =>
             Commit(request, db, current, DataImport.CommitMetersAsync, cancellationToken));
+        group.MapPost("/readings/preview", (HttpRequest request, WaterFlowDbContext db, CurrentTenant current, CancellationToken cancellationToken) =>
+            Preview(request, db, current, DataImport.PreviewReadingsAsync, cancellationToken));
+        group.MapPost("/readings", (HttpRequest request, WaterFlowDbContext db, CurrentTenant current, CancellationToken cancellationToken) =>
+            Commit(request, db, current, DataImport.CommitReadingsAsync, cancellationToken));
     }
 
     private static async Task<IResult> Status(WaterFlowDbContext db, CurrentTenant current, CancellationToken cancellationToken)
@@ -40,7 +44,8 @@ public static class ImportEndpoints
         var locations = await db.ServiceLocations.CountAsync(cancellationToken);
         var services = await db.AccountServices.CountAsync(cancellationToken);
         var meters = await db.Meters.CountAsync(cancellationToken);
-        return Results.Ok(new ImportStatusResponse(accounts, locations, services, meters));
+        var readings = await db.Readings.CountAsync(cancellationToken);
+        return Results.Ok(new ImportStatusResponse(accounts, locations, services, meters, readings));
     }
 
     private static async Task<IResult> Preview(
@@ -116,4 +121,9 @@ public static class ImportEndpoints
     }
 }
 
-public sealed record ImportStatusResponse(int AccountCount, int ServiceLocationCount, int AccountServiceCount, int MeterCount);
+public sealed record ImportStatusResponse(
+    int AccountCount,
+    int ServiceLocationCount,
+    int AccountServiceCount,
+    int MeterCount,
+    int ReadingCount);

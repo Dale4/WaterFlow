@@ -28,6 +28,9 @@ public class ImportIntegrationTests : IClassFixture<WaterFlowApiFactory>
     private const string MeterHeader =
         "SerialNo,Make,Model,Size,Type,RegisterDigits,Unit,Multiplier,Status,PurchaseDate,LocationNumber,InstallDate,InstallReading";
 
+    private const string ReadingHeader =
+        "LocationNumber,ReadDate,RegisterValue,Unit,ReadType,Source,Status,Marker,ReaderNote";
+
     private readonly WaterFlowApiFactory _factory;
     private readonly HttpClient _client;
 
@@ -469,6 +472,210 @@ public class ImportIntegrationTests : IClassFixture<WaterFlowApiFactory>
             error.Row == 2 && error.Message.Contains("Serial number ex-10001 for zenner already exists.", StringComparison.Ordinal));
         Assert.Equal(1, await CountAsync<Meter>(tenantId));
         Assert.Equal(1, await CountAsync<MeterInstallation>(tenantId));
+    }
+
+    [Fact]
+    public async Task PreviewReadings_DoesNotSave()
+    {
+        var (tenantId, token) = await SignInAsync();
+        await SaveMeterAsync(token, "LOC-001", "2020-01-01");
+
+        var response = await UploadAsync(token, "/imports/readings/preview", ReadingFile(
+            "LOC-001,2026-05-15,10777,cubic feet,regular,import,valid,,"));
+        var result = await ReadResultAsync(response);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal(1, result.GoodRows);
+        Assert.Equal(0, result.ErrorRows);
+        Assert.Equal(0, result.SavedRows);
+        Assert.Equal(0, await CountAsync<Reading>(tenantId));
+    }
+
+    [Fact]
+    public async Task CommitReadings_BeforeAMeter_ListsTheRowAndSavesNothing()
+    {
+        var (tenantId, token) = await SignInAsync();
+        await SaveLocationAsync(token, "LOC-001");
+        var csv = ReadingFile(
+            "LOC-001,2026-05-15,10777,cubic feet,regular,import,valid,,",
+            "LOC-404,2026-05-15,10,cubic feet,regular,import,valid,,");
+
+        var response = await UploadAsync(token, "/imports/readings", csv);
+        var result = await ReadResultAsync(response);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal(0, result.GoodRows);
+        Assert.Equal(2, result.ErrorRows);
+        Assert.Equal(0, result.SavedRows);
+        Assert.Contains("Location number LOC-001 has no meter.", result.Errors[0].Message, StringComparison.Ordinal);
+        Assert.Contains("Location number LOC-404 was not found.", result.Errors[1].Message, StringComparison.Ordinal);
+        Assert.Equal(0, await CountAsync<Reading>(tenantId));
+    }
+
+    [Fact]
+    public async Task CommitReadings_WithOneBadRow_SavesNothing()
+    {
+        var (tenantId, token) = await SignInAsync();
+        await SaveMeterAsync(token, "LOC-001", "2020-01-01");
+        var csv = ReadingFile(
+            "LOC-001,2026-05-15,10777,cubic feet,regular,import,valid,,",
+            "LOC-001,not-a-date,nope,buckets,regular,import,valid,,",
+            "LOC-001,5/15/2026,1,cubic feet,regular,import,valid,,");
+
+        var response = await UploadAsync(token, "/imports/readings", csv);
+        var result = await ReadResultAsync(response);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal(1, result.GoodRows);
+        Assert.Equal(2, result.ErrorRows);
+        Assert.Equal(0, result.SavedRows);
+        Assert.Contains(result.Errors, error =>
+            error.Row == 3
+            && error.Message.Contains("ReadDate 'not-a-date' is not a valid date.", StringComparison.Ordinal)
+            && error.Message.Contains("RegisterValue 'nope' is not a number zero or greater.", StringComparison.Ordinal)
+            && error.Message.Contains("Unit must be gallons, cubic feet, or hundred cubic feet.", StringComparison.Ordinal));
+        Assert.Contains(result.Errors, error =>
+            error.Row == 4
+            && error.Message.Contains("Location number LOC-001 on 2026-05-15 is already used on row 2.", StringComparison.Ordinal));
+        Assert.Equal(0, await CountAsync<Reading>(tenantId));
+    }
+
+    [Fact]
+    public async Task CommitReadings_AfterAMeter_SavesTheRouteSheet()
+    {
+        var (tenantId, token) = await SignInAsync();
+        await SaveMeterAsync(token, "LOC-001", "2020-01-01", multiplier: "10");
+        var csv = ReadingFile(
+            "LOC-001,2026-01-15,1000,cubic feet,regular,import,valid,,",
+            "LOC-001,2026-07-15,6230,gallons,initial,import,suspect,check,\"Lower than previous reading 10,777; not a rollover\"");
+
+        var response = await UploadAsync(token, "/imports/readings", csv);
+        var result = await ReadResultAsync(response);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal(2, result.SavedRows);
+        Assert.Empty(result.Errors);
+
+        await using var scope = _factory.Services.CreateAsyncScope();
+        var current = scope.ServiceProvider.GetRequiredService<CurrentTenant>();
+        var db = scope.ServiceProvider.GetRequiredService<WaterFlowDbContext>();
+        current.Id = tenantId;
+        var readings = (await db.Readings.ToListAsync()).OrderBy(reading => reading.ReadAt).ToList();
+        Assert.Equal(2, readings.Count);
+        Assert.All(readings, reading => Assert.False(string.IsNullOrWhiteSpace(reading.ImportBatchId)));
+        Assert.Equal(readings[0].ImportBatchId, readings[1].ImportBatchId);
+
+        var winter = readings[0];
+        Assert.Equal(new DateTimeOffset(2026, 1, 15, 8, 0, 0, TimeSpan.Zero), winter.ReadAt);
+        Assert.Equal(1000m, winter.RegisterValue);
+        Assert.Equal("cubic feet", winter.Unit);
+        Assert.Equal(10m, winter.Multiplier);
+        Assert.Equal("regular", winter.ReadType);
+        Assert.Equal("import", winter.Source);
+        Assert.Equal("valid", winter.Status);
+        Assert.Null(winter.ReaderNote);
+        Assert.False(winter.Estimated);
+        Assert.Equal(tenantId, winter.TenantId);
+
+        var summer = readings[1];
+        Assert.Equal(new DateTimeOffset(2026, 7, 15, 7, 0, 0, TimeSpan.Zero), summer.ReadAt);
+        Assert.Equal(6230m, summer.RegisterValue);
+        Assert.Equal("gallons", summer.Unit);
+        Assert.Equal("initial", summer.ReadType);
+        Assert.Equal("suspect", summer.Status);
+        Assert.Equal("Lower than previous reading 10,777; not a rollover", summer.ReaderNote);
+        Assert.Equal(winter.MeterId, summer.MeterId);
+
+        var status = await StatusAsync(token);
+        Assert.Equal(2, status.ReadingCount);
+    }
+
+    [Fact]
+    public async Task CommitReadings_BeforeTheInstallDate_UsesTheEarliestMeter()
+    {
+        var (tenantId, token) = await SignInAsync();
+        await SaveMeterAsync(token, "LOC-001", "2026-03-01");
+
+        var response = await UploadAsync(token, "/imports/readings", ReadingFile(
+            "LOC-001,12/15/2025,500,cubic feet,regular,import,valid,,"));
+        var result = await ReadResultAsync(response);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal(1, result.SavedRows);
+
+        await using var scope = _factory.Services.CreateAsyncScope();
+        var current = scope.ServiceProvider.GetRequiredService<CurrentTenant>();
+        var db = scope.ServiceProvider.GetRequiredService<WaterFlowDbContext>();
+        current.Id = tenantId;
+        var reading = await db.Readings.SingleAsync();
+        var meter = await db.Meters.SingleAsync();
+        Assert.Equal(meter.Id, reading.MeterId);
+        Assert.Equal(new DateTimeOffset(2025, 12, 15, 8, 0, 0, TimeSpan.Zero), reading.ReadAt);
+    }
+
+    [Fact]
+    public async Task CommitReadings_AfterTheMeterWasRemoved_SavesNothing()
+    {
+        var (tenantId, token) = await SignInAsync();
+        await SaveMeterAsync(token, "LOC-001", "2020-01-01");
+        await using (var scope = _factory.Services.CreateAsyncScope())
+        {
+            var current = scope.ServiceProvider.GetRequiredService<CurrentTenant>();
+            var db = scope.ServiceProvider.GetRequiredService<WaterFlowDbContext>();
+            current.Id = tenantId;
+            var installation = await db.MeterInstallations.SingleAsync();
+            installation.EndAt = new DateTimeOffset(2026, 6, 1, 7, 0, 0, TimeSpan.Zero);
+            await db.SaveChangesAsync();
+        }
+
+        var response = await UploadAsync(token, "/imports/readings", ReadingFile(
+            "LOC-001,2026-07-15,10,cubic feet,regular,import,valid,,"));
+        var result = await ReadResultAsync(response);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal(0, result.SavedRows);
+        Assert.Contains("had no meter installed on 2026-07-15", result.Errors[0].Message, StringComparison.Ordinal);
+        Assert.Equal(0, await CountAsync<Reading>(tenantId));
+    }
+
+    [Fact]
+    public async Task CommitReadings_WhenTheDayAlreadyExists_SavesNothing()
+    {
+        var (tenantId, token) = await SignInAsync();
+        await SaveMeterAsync(token, "LOC-001", "2020-01-01");
+        Assert.Equal(HttpStatusCode.OK, (await UploadAsync(token, "/imports/readings", ReadingFile(
+            "LOC-001,2026-05-15,1000,cubic feet,regular,import,valid,,"))).StatusCode);
+
+        var response = await UploadAsync(token, "/imports/readings", ReadingFile(
+            "LOC-001,5/15/2026,2000,cubic feet,regular,import,valid,,",
+            "LOC-001,2026-06-15,3000,cubic feet,regular,import,valid,,"));
+        var result = await ReadResultAsync(response);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal(0, result.SavedRows);
+        Assert.Contains("already has a reading on 2026-05-15", result.Errors[0].Message, StringComparison.Ordinal);
+        Assert.Equal(1, await CountAsync<Reading>(tenantId));
+        Assert.Equal(1000m, await RegisterAsync(tenantId));
+    }
+
+    private async Task SaveMeterAsync(string token, string code, string installDate, string multiplier = "1")
+    {
+        await SaveLocationAsync(token, code);
+        var csv = MeterFile(
+            $"EX-{code},Zenner,ZSUR,5/8 x 3/4 in,ultrasonic,6,cubic feet,{multiplier},installed,,{code},{installDate},0");
+        Assert.Equal(HttpStatusCode.OK, (await UploadAsync(token, "/imports/meters", csv)).StatusCode);
+    }
+
+    private static string ReadingFile(params string[] rows) =>
+        ReadingHeader + "\n" + string.Join("\n", rows) + "\n";
+
+    private async Task<decimal> RegisterAsync(Guid tenantId)
+    {
+        await using var scope = _factory.Services.CreateAsyncScope();
+        var current = scope.ServiceProvider.GetRequiredService<CurrentTenant>();
+        var db = scope.ServiceProvider.GetRequiredService<WaterFlowDbContext>();
+        current.Id = tenantId;
+        return (await db.Readings.SingleAsync()).RegisterValue;
     }
 
     private async Task SaveLocationAsync(string token, string code)

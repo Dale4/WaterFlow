@@ -41,6 +41,7 @@ app.MapAccountEndpoints();
 app.MapServiceLocationEndpoints();
 app.MapMeterEndpoints();
 app.MapServiceChangeEndpoints();
+app.MapReadingEndpoints();
 
 await DatabaseStartup.ApplyAsync(app);
 

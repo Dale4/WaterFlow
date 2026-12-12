@@ -13,6 +13,7 @@ import {
 import { useAuth } from '../auth/auth-context.ts'
 import { canWrite } from '../auth/roles.ts'
 import { Field } from './Field.tsx'
+import { LocationReadings } from './LocationReadings.tsx'
 import { ResultTable } from './ResultTable.tsx'
 
 type LocationForm = {
@@ -226,6 +227,7 @@ export function LocationPage() {
               </p>
             ) : null}
           </form>
+          <LocationReadings locationId={id} token={token} canWrite={canEdit} />
           <section className="record-section">
             <h2>Who pays now</h2>
             {detail.currentAccount ? (

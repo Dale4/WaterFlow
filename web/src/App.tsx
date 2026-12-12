@@ -1,6 +1,6 @@
 import { BrowserRouter, Route, Routes } from 'react-router'
 import { AuthProvider } from './auth/AuthProvider.tsx'
-import { RequireAuth, RequirePlatformAdmin, RequireWriter } from './auth/guards.tsx'
+import { RequireAuth, RequirePlatformAdmin, RequireRoute, RequireWriter } from './auth/guards.tsx'
 import { Shell } from './layout/Shell.tsx'
 import { AccountPage } from './pages/AccountPage.tsx'
 import { AccountsPage } from './pages/AccountsPage.tsx'
@@ -14,6 +14,7 @@ import { MetersPage } from './pages/MetersPage.tsx'
 import { TransferPage } from './pages/TransferPage.tsx'
 import { LoginPage } from './pages/LoginPage.tsx'
 import { ProfilePage } from './pages/ProfilePage.tsx'
+import { RoutePage } from './pages/RoutePage.tsx'
 import { SettingsPage } from './pages/SettingsPage.tsx'
 
 export default function App() {
@@ -70,6 +71,14 @@ export default function App() {
                 <RequireAuth>
                   <LocationPage />
                 </RequireAuth>
+              }
+            />
+            <Route
+              path="/route"
+              element={
+                <RequireRoute>
+                  <RoutePage />
+                </RequireRoute>
               }
             />
             <Route
