@@ -107,7 +107,24 @@ public static class ReadingEndpoints
         if (DirectoryText.MissingTenant(current) is { } missing)
             return missing;
 
-        var stored = await db.Readings.AsNoTracking()
+        var startAt = PacificClock.MidnightUtc(PacificClock.Today().AddMonths(-3));
+        var term = q?.Trim().ToLower() ?? "";
+        var readings = db.Readings.AsNoTracking();
+        // The SQLite test provider cannot translate a DateTimeOffset comparison, so that host still applies the cutoff below.
+        if (db.Database.ProviderName != "Microsoft.EntityFrameworkCore.Sqlite")
+            readings = readings.Where(reading => reading.ReadAt >= startAt);
+        if (term.Length > 0)
+        {
+            readings = readings.Where(reading =>
+                reading.ServiceLocation.LocationCode.ToLower().Contains(term)
+                || (reading.ServiceLocation.StreetAddress ?? "").ToLower().Contains(term)
+                || (reading.ServiceLocation.City ?? "").ToLower().Contains(term)
+                || reading.Meter.SerialNo.ToLower().Contains(term)
+                || reading.Status.ToLower().Contains(term)
+                || (reading.ReaderNote ?? "").ToLower().Contains(term));
+        }
+
+        var stored = await readings
             .Select(reading => new HistoryRow(
                 reading.Id,
                 reading.ServiceLocationId,
@@ -125,11 +142,8 @@ public static class ReadingEndpoints
                 reading.ReaderNote))
             .ToListAsync(cancellationToken);
 
-        var startAt = PacificClock.MidnightUtc(PacificClock.Today().AddMonths(-3));
-        var term = q?.Trim().ToLowerInvariant() ?? "";
         var recent = stored
             .Where(row => row.ReadAt >= startAt)
-            .Where(row => term.Length == 0 || Matches(row, term))
             .OrderByDescending(row => row.ReadAt)
             .ThenBy(row => row.LocationCode, StringComparer.OrdinalIgnoreCase)
             .ThenByDescending(row => row.Id)
@@ -152,14 +166,6 @@ public static class ReadingEndpoints
 
         return Results.Ok(recent);
     }
-
-    private static bool Matches(HistoryRow row, string term) =>
-        row.LocationCode.ToLowerInvariant().Contains(term)
-        || (row.StreetAddress ?? "").ToLowerInvariant().Contains(term)
-        || (row.City ?? "").ToLowerInvariant().Contains(term)
-        || row.SerialNo.ToLowerInvariant().Contains(term)
-        || row.Status.ToLowerInvariant().Contains(term)
-        || (row.ReaderNote ?? "").ToLowerInvariant().Contains(term);
 
     private static async Task<IResult> History(
         long id,
