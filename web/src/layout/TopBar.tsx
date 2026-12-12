@@ -44,6 +44,7 @@ export function TopBar() {
         {profile?.tenantId ? <NavLink to="/accounts">Accounts</NavLink> : null}
         {profile?.tenantId ? <NavLink to="/locations">Locations</NavLink> : null}
         {profile?.tenantId ? <NavLink to="/meters">Meters</NavLink> : null}
+        {profile?.tenantId ? <NavLink to="/readings">Readings</NavLink> : null}
         {status === 'anonymous' || ((profile?.tenantId || session?.tenantId) && canWrite(profile?.role ?? session?.role)) ? (
           <NavLink to="/route">Route</NavLink>
         ) : null}

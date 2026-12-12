@@ -197,6 +197,40 @@ public class ReadingIntegrationTests : IClassFixture<WaterFlowApiFactory>
     }
 
     [Fact]
+    public async Task ReadingHistory_KeepsTheLastThreeMonths()
+    {
+        var (_, token, _) = await SignInAsync();
+        await SaveMeterAsync(token, "LOC-001", "1");
+        await SaveMeterAsync(token, "LOC-002", "1");
+        var today = await TodayAsync(token);
+        var inside = today.AddMonths(-3);
+        var outside = inside.AddDays(-1);
+        await ImportReadingAsync(token, "LOC-001", outside.ToString("yyyy-MM-dd"), 100);
+        await ImportReadingAsync(token, "LOC-001", inside.ToString("yyyy-MM-dd"), 200);
+        await ImportReadingAsync(token, "LOC-002", today.ToString("yyyy-MM-dd"), 300, "check the dial");
+
+        var all = await HistoryAsync(token, null);
+        Assert.Equal(2, all.Count);
+        Assert.Equal("LOC-002", all[0].LocationCode);
+        Assert.Equal(300m, all[0].RegisterValue);
+        Assert.Equal("check the dial", all[0].ReaderNote);
+        Assert.Equal(today.ToString("yyyy-MM-dd"), all[0].ReadDate);
+        Assert.Equal("LOC-001", all[1].LocationCode);
+        Assert.Equal(200m, all[1].RegisterValue);
+
+        var found = await HistoryAsync(token, "loc-002");
+        var only = Assert.Single(found);
+        Assert.Equal("EX-LOC-002", only.SerialNo);
+
+        var none = await HistoryAsync(token, "missing");
+        Assert.Empty(none);
+
+        var (_, reader, _) = await SignInAsync(MemberRole.Homeowner);
+        var allowed = await _client.SendAsync(Authorized(reader, HttpMethod.Get, "/readings"));
+        Assert.Equal(HttpStatusCode.OK, allowed.StatusCode);
+    }
+
+    [Fact]
     public async Task RouteWalk_RequiresAWriterToSave()
     {
         var (_, writer, _) = await SignInAsync();
@@ -227,10 +261,20 @@ public class ReadingIntegrationTests : IClassFixture<WaterFlowApiFactory>
         return await LocationIdAsync(token, code);
     }
 
-    private async Task ImportReadingAsync(string token, string code, string date, int register)
+    private async Task ImportReadingAsync(string token, string code, string date, int register, string note = "")
     {
-        var csv = ReadingHeader + $"\n{code},{date},{register},cubic feet,regular,import,valid,,\n";
+        var csv = ReadingHeader + $"\n{code},{date},{register},cubic feet,regular,import,valid,,{note}\n";
         Assert.Equal(HttpStatusCode.OK, (await UploadAsync(token, "/imports/readings", csv)).StatusCode);
+    }
+
+    private async Task<List<ReadingHistoryItem>> HistoryAsync(string token, string? query)
+    {
+        var path = string.IsNullOrEmpty(query) ? "/readings" : $"/readings?q={Uri.EscapeDataString(query)}";
+        var response = await _client.SendAsync(Authorized(token, HttpMethod.Get, path));
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var rows = await response.Content.ReadFromJsonAsync<List<ReadingHistoryItem>>();
+        Assert.NotNull(rows);
+        return rows;
     }
 
     private async Task<long> LocationIdAsync(string token, string code)
