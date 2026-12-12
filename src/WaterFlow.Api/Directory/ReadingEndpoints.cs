@@ -12,6 +12,7 @@ public static class ReadingEndpoints
     public static void MapReadingEndpoints(this WebApplication app)
     {
         app.MapGet("/route-walk", Walk).RequireAuthorization("TenantRead");
+        app.MapGet("/readings", ListHistory).RequireAuthorization("TenantRead");
         app.MapGet("/service-locations/{id:long}/readings", History).RequireAuthorization("TenantRead");
         app.MapPost("/readings", Create).RequireAuthorization("CanWrite");
     }
@@ -95,6 +96,75 @@ public static class ReadingEndpoints
         }).ToList();
 
         return Results.Ok(new RouteWalkResponse(PacificClock.DayText(today), selected, routeKeys, payload));
+    }
+
+    private static async Task<IResult> ListHistory(
+        string? q,
+        WaterFlowDbContext db,
+        CurrentTenant current,
+        CancellationToken cancellationToken)
+    {
+        if (DirectoryText.MissingTenant(current) is { } missing)
+            return missing;
+
+        var startAt = PacificClock.MidnightUtc(PacificClock.Today().AddMonths(-3));
+        var term = q?.Trim().ToLower() ?? "";
+        var readings = db.Readings.AsNoTracking();
+        // The SQLite test provider cannot translate a DateTimeOffset comparison, so that host still applies the cutoff below.
+        if (db.Database.ProviderName != "Microsoft.EntityFrameworkCore.Sqlite")
+            readings = readings.Where(reading => reading.ReadAt >= startAt);
+        if (term.Length > 0)
+        {
+            readings = readings.Where(reading =>
+                reading.ServiceLocation.LocationCode.ToLower().Contains(term)
+                || (reading.ServiceLocation.StreetAddress ?? "").ToLower().Contains(term)
+                || (reading.ServiceLocation.City ?? "").ToLower().Contains(term)
+                || reading.Meter.SerialNo.ToLower().Contains(term)
+                || reading.Status.ToLower().Contains(term)
+                || (reading.ReaderNote ?? "").ToLower().Contains(term));
+        }
+
+        var stored = await readings
+            .Select(reading => new HistoryRow(
+                reading.Id,
+                reading.ServiceLocationId,
+                reading.ServiceLocation.LocationCode,
+                reading.ServiceLocation.StreetAddress,
+                reading.ServiceLocation.Unit,
+                reading.ServiceLocation.City,
+                reading.ServiceLocation.State,
+                reading.ServiceLocation.Zip,
+                reading.Meter.SerialNo,
+                reading.ReadAt,
+                reading.RegisterValue,
+                reading.Unit,
+                reading.Status,
+                reading.ReaderNote))
+            .ToListAsync(cancellationToken);
+
+        var recent = stored
+            .Where(row => row.ReadAt >= startAt)
+            .OrderByDescending(row => row.ReadAt)
+            .ThenBy(row => row.LocationCode, StringComparer.OrdinalIgnoreCase)
+            .ThenByDescending(row => row.Id)
+            .Select(row => new ReadingHistoryItem(
+                row.Id,
+                row.ServiceLocationId,
+                row.LocationCode,
+                row.StreetAddress,
+                row.AddressUnit,
+                row.City,
+                row.State,
+                row.Zip,
+                row.SerialNo,
+                PacificClock.DayText(row.ReadAt),
+                row.RegisterValue,
+                row.RegisterUnit,
+                row.Status,
+                row.ReaderNote))
+            .ToList();
+
+        return Results.Ok(recent);
     }
 
     private static async Task<IResult> History(
@@ -388,6 +458,22 @@ public static class ReadingEndpoints
         decimal? InstallReading,
         DateTimeOffset StartAt);
 
+    private sealed record HistoryRow(
+        long Id,
+        long ServiceLocationId,
+        string LocationCode,
+        string? StreetAddress,
+        string? AddressUnit,
+        string? City,
+        string? State,
+        string? Zip,
+        string SerialNo,
+        DateTimeOffset ReadAt,
+        decimal RegisterValue,
+        string? RegisterUnit,
+        string Status,
+        string? ReaderNote);
+
     private sealed record StoredReading(
         long Id,
         long MeterId,
@@ -433,6 +519,22 @@ public sealed record RouteStop(
     TodayReading? EnteredToday);
 
 public sealed record TodayReading(long Id, decimal RegisterValue, string Status);
+
+public sealed record ReadingHistoryItem(
+    long Id,
+    long ServiceLocationId,
+    string LocationCode,
+    string? StreetAddress,
+    string? Unit,
+    string? City,
+    string? State,
+    string? Zip,
+    string SerialNo,
+    string ReadDate,
+    decimal RegisterValue,
+    string? RegisterUnit,
+    string Status,
+    string? ReaderNote);
 
 public sealed record LocationReadingsResponse(
     long ServiceLocationId,

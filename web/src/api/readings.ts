@@ -114,8 +114,31 @@ export function getRouteWalk(token: string, route?: string) {
   return readJson<RouteWalk>(path, token)
 }
 
+export type ReadingHistoryItem = {
+  id: number
+  serviceLocationId: number
+  locationCode: string
+  streetAddress: string | null
+  unit: string | null
+  city: string | null
+  state: string | null
+  zip: string | null
+  serialNo: string
+  readDate: string
+  registerValue: number
+  registerUnit: string | null
+  status: string
+  readerNote: string | null
+}
+
 export function getLocationReadings(token: string, locationId: number) {
   return readJson<LocationReadings>(`/service-locations/${locationId}/readings`, token)
+}
+
+export function listReadings(token: string, query: string) {
+  const term = query.trim()
+  const path = term.length === 0 ? '/readings' : `/readings?q=${encodeURIComponent(term)}`
+  return readJson<ReadingHistoryItem[]>(path, token)
 }
 
 export function createReading(token: string, body: ReadingInput) {
