@@ -548,8 +548,100 @@ form.record.stack {
   margin: 0.15rem 0 0;
 }
 
+.route-walk {
+  width: min(100%, 28rem);
+}
+
+.route-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: end;
+  gap: 1rem;
+}
+
+.route-pick {
+  min-width: 8rem;
+}
+
+.reading-card {
+  display: grid;
+  gap: 0.2rem;
+  background: #fff;
+  border: 1px solid #d5ded8;
+  border-radius: 8px;
+  padding: 0.9rem 1rem;
+}
+
+.reading-card .saved,
+.reading-card .warning {
+  margin: 0.35rem 0 0;
+}
+
+.eyebrow {
+  margin: 0;
+  color: #4d5c56;
+  font-size: 0.85rem;
+  font-weight: 650;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.dial {
+  margin: 0;
+  font-size: 2.4rem;
+  font-weight: 650;
+  letter-spacing: -0.03em;
+  line-height: 1.1;
+}
+
+form.reading-entry {
+  margin-top: 0.85rem;
+}
+
+.dial-input {
+  font-size: 1.35rem;
+}
+
+form.reading-entry.large .dial-input {
+  font-size: 2rem;
+  padding: 0.7rem 0.75rem;
+}
+
+.warning {
+  margin: 0;
+  padding: 0.75rem 0.9rem;
+  border-radius: 8px;
+  background: #fff4e5;
+  border: 1px solid #e0b15a;
+  color: #6a3d00;
+  font-weight: 650;
+}
+
+.flag {
+  display: inline-block;
+  padding: 0.05rem 0.45rem;
+  border-radius: 999px;
+  background: #fff4e5;
+  color: #6a3d00;
+  font-size: 0.82rem;
+  font-weight: 650;
+}
+
+.route-actions {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.route-actions button {
+  flex: 1;
+}
+
 @media (max-width: 40rem) {
   form.record {
     grid-template-columns: 1fr;
+  }
+
+  .app-content {
+    padding: 1rem;
   }
 }

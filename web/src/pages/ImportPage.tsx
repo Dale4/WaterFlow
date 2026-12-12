@@ -49,6 +49,14 @@ const stepCopy: Record<
     singular: 'account service',
     plural: 'account services',
   },
+  readings: {
+    title: 'Readings',
+    description:
+      'Old meter readings. LocationNumber, ReadDate, and RegisterValue are required. The date looks up the meter installed at that location. A reading from before that install date is stored on the earliest meter there. Dates use YYYY-MM-DD or M/D/YYYY. A row already marked suspect is saved that way.',
+    save: 'Save readings',
+    singular: 'reading',
+    plural: 'readings',
+  },
 }
 
 function savedText(kind: ImportKind, count: number) {
@@ -75,6 +83,19 @@ function meterLock(status: ImportStatus | null, failed: boolean) {
     return null
   }
   return 'Load service locations first. An installed meter looks up a location number.'
+}
+
+function readingLock(status: ImportStatus | null, failed: boolean) {
+  if (failed) {
+    return 'This step opens once meters have loaded.'
+  }
+  if (!status) {
+    return 'Checking meters…'
+  }
+  if (status.meterCount > 0) {
+    return null
+  }
+  return 'Load meters first. A reading is stored on the meter at that location.'
 }
 
 function accountServiceLock(status: ImportStatus | null, failed: boolean) {
@@ -132,9 +153,9 @@ export function ImportPage() {
       <h1>Import data</h1>
       <p className="lede">
         Load accounts and service locations in either order. Meters come after service locations, because an installed
-        meter looks up a location. Account services come after both accounts and service locations. Each file is
-        checked before it is saved. When any row has an error, the whole file stays out so you can fix it and upload it
-        again.
+        meter looks up a location. Account services come after both accounts and service locations. Readings come after
+        meters, because a reading is stored on the meter at that location. Each file is checked before it is saved.
+        When any row has an error, the whole file stays out so you can fix it and upload it again.
       </p>
       {statusError ? (
         <p className="error" role="alert">
@@ -180,6 +201,14 @@ export function ImportPage() {
             'account service',
             'account services',
           )}
+          onSaved={() => setVersion((current) => current + 1)}
+        />
+        <ImportStep
+          kind="readings"
+          token={token}
+          enabled={(status?.meterCount ?? 0) > 0}
+          lockReason={readingLock(status, statusError !== null)}
+          loaded={loadedText(status ? status.readingCount : null, statusError !== null, 'reading', 'readings')}
           onSaved={() => setVersion((current) => current + 1)}
         />
       </ol>

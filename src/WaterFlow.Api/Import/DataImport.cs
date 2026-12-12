@@ -1,6 +1,7 @@
 using System.Globalization;
 using Microsoft.EntityFrameworkCore;
 using WaterFlow.Api.Data;
+using WaterFlow.Api.Readings;
 
 namespace WaterFlow.Api.Import;
 
@@ -69,6 +70,20 @@ public static class DataImport
         string csv,
         CancellationToken cancellationToken) =>
         SaveAsync(db, () => ProjectMetersAsync(db, tenantId, csv, cancellationToken), rows => db.Meters.AddRange(rows), cancellationToken);
+
+    public static async Task<ImportResult> PreviewReadingsAsync(
+        WaterFlowDbContext db,
+        Guid tenantId,
+        string csv,
+        CancellationToken cancellationToken) =>
+        (await ProjectReadingsAsync(db, tenantId, csv, cancellationToken)).Result;
+
+    public static Task<ImportResult> CommitReadingsAsync(
+        WaterFlowDbContext db,
+        Guid tenantId,
+        string csv,
+        CancellationToken cancellationToken) =>
+        SaveAsync(db, () => ProjectReadingsAsync(db, tenantId, csv, cancellationToken), rows => db.Readings.AddRange(rows), cancellationToken);
 
     private static async Task<ImportResult> SaveAsync<T>(
         WaterFlowDbContext db,
@@ -509,7 +524,7 @@ public static class DataImport
             DateOnly? purchaseDate = null;
             if (purchaseText.Length > 0)
             {
-                if (TryPlainDate(purchaseText, out var parsedPurchase))
+                if (PacificClock.TryDate(purchaseText, out var parsedPurchase))
                     purchaseDate = parsedPurchase;
                 else
                     problems.Add($"PurchaseDate '{purchaseText}' is not a valid date. Use YYYY-MM-DD or M/D/YYYY.");
@@ -541,7 +556,7 @@ public static class DataImport
 
                 if (installDateText.Length == 0)
                     problems.Add("InstallDate is required for an installed meter.");
-                else if (!TryPlainDate(installDateText, out installDate))
+                else if (!PacificClock.TryDate(installDateText, out installDate))
                     problems.Add($"InstallDate '{installDateText}' is not a valid date. Use YYYY-MM-DD or M/D/YYYY.");
 
                 if (installReadingText.Length == 0)
@@ -579,7 +594,7 @@ public static class DataImport
                 {
                     TenantId = tenantId,
                     ServiceLocationId = locationId,
-                    StartAt = PacificMidnightUtc(installDate),
+                    StartAt = PacificClock.MidnightUtc(installDate),
                     InstallReading = installReading
                 });
             }
@@ -588,6 +603,174 @@ public static class DataImport
         }
 
         return new Evaluated<Meter>(Preview(rows.Count, errors), rows);
+    }
+
+    private static async Task<Evaluated<Reading>> ProjectReadingsAsync(
+        WaterFlowDbContext db,
+        Guid tenantId,
+        string csv,
+        CancellationToken cancellationToken)
+    {
+        if (!TryRead(csv, out var table, out var failure))
+            return Evaluated<Reading>.Fail(failure);
+
+        var mapError = MapHeaders(table, out var map);
+        if (mapError is not null)
+            return Evaluated<Reading>.Fail(mapError);
+
+        var locationColumn = Column(map, "LocationNumber", "LocationCode");
+        var dateColumn = Column(map, "ReadDate");
+        var registerColumn = Column(map, "RegisterValue");
+        var missing = MissingColumns(
+            ("LocationNumber", locationColumn),
+            ("ReadDate", dateColumn),
+            ("RegisterValue", registerColumn));
+        if (missing is not null)
+            return Evaluated<Reading>.Fail(missing);
+
+        var unitColumn = Column(map, "Unit");
+        var readTypeColumn = Column(map, "ReadType");
+        var sourceColumn = Column(map, "Source");
+        var statusColumn = Column(map, "Status");
+        var noteColumn = Column(map, "ReaderNote");
+
+        var locationRows = await db.ServiceLocations.AsNoTracking()
+            .Select(location => new { location.Id, location.LocationCode })
+            .ToListAsync(cancellationToken);
+        var locations = KeyMap(locationRows.Select(row => (row.Id, row.LocationCode)));
+        var spans = await db.MeterInstallations.AsNoTracking()
+            .Select(installation => new MeterSpan(
+                installation.MeterId,
+                installation.ServiceLocationId,
+                installation.ServiceLocation.LocationCode,
+                installation.Meter.SerialNo,
+                installation.StartAt,
+                installation.EndAt,
+                installation.Meter.Unit,
+                installation.Meter.Multiplier,
+                installation.Meter.RegisterDigits,
+                installation.InstallReading))
+            .ToListAsync(cancellationToken);
+        var byLocation = new Dictionary<string, List<MeterSpan>>(StringComparer.OrdinalIgnoreCase);
+        foreach (var span in spans)
+        {
+            if (!byLocation.TryGetValue(span.LocationCode, out var list))
+            {
+                list = [];
+                byLocation[span.LocationCode] = list;
+            }
+
+            list.Add(span);
+        }
+
+        var stored = await db.Readings.AsNoTracking()
+            .Select(reading => new { reading.ServiceLocationId, reading.ReadAt })
+            .ToListAsync(cancellationToken);
+        var existing = new HashSet<(long LocationId, DateTimeOffset ReadAt)>(
+            stored.Select(reading => (reading.ServiceLocationId, reading.ReadAt)));
+
+        var enteredAt = DateTimeOffset.UtcNow;
+        var batchId = Guid.NewGuid().ToString("N");
+        var seen = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+        var rows = new List<Reading>();
+        var errors = new List<ImportRowError>();
+
+        foreach (var row in table.Rows)
+        {
+            var problems = new List<string>();
+            var locationNumber = Cell(row, locationColumn);
+            var dateText = Cell(row, dateColumn);
+            var registerText = Cell(row, registerColumn);
+            var unitText = Cell(row, unitColumn);
+            var readTypeText = Cell(row, readTypeColumn);
+            var sourceText = Cell(row, sourceColumn);
+            var statusText = Cell(row, statusColumn);
+
+            long locationId = 0;
+            if (locationNumber.Length == 0)
+                problems.Add("Location number is required.");
+            else if (!locations.TryGetValue(locationNumber, out locationId))
+                problems.Add($"Location number {locationNumber} was not found.");
+
+            var dateOk = false;
+            DateOnly readDate = default;
+            if (dateText.Length == 0)
+                problems.Add("ReadDate is required.");
+            else if (!PacificClock.TryDate(dateText, out readDate))
+                problems.Add($"ReadDate '{dateText}' is not a valid date. Use YYYY-MM-DD or M/D/YYYY.");
+            else
+                dateOk = true;
+
+            decimal register = 0;
+            if (registerText.Length == 0)
+                problems.Add("Register value is required.");
+            else if (!TryDecimal(registerText, out register) || register < 0)
+                problems.Add($"RegisterValue '{registerText}' is not a number zero or greater.");
+
+            List<MeterSpan>? installed = null;
+            if (locationNumber.Length > 0 && locationId > 0 && !byLocation.TryGetValue(locationNumber, out installed))
+                problems.Add($"Location number {locationNumber} has no meter.");
+
+            MeterSpan? meter = null;
+            DateTimeOffset readAt = default;
+            if (installed is not null && dateOk)
+            {
+                readAt = PacificClock.MidnightUtc(readDate);
+                meter = MeterSpanPicker.Pick(installed, readAt);
+                if (meter is null)
+                    problems.Add($"Location number {locationNumber} had no meter installed on {PacificClock.DayText(readDate)}.");
+            }
+
+            if (locationId > 0 && dateOk)
+            {
+                var day = PacificClock.DayText(readDate);
+                var key = locationNumber.Trim() + "\u001f" + day;
+                if (!seen.TryAdd(key, row.LineNumber))
+                    problems.Add($"Location number {locationNumber} on {day} is already used on row {seen[key]}.");
+                else if (readAt != default && existing.Contains((locationId, readAt)))
+                    problems.Add($"Location number {locationNumber} already has a reading on {day}.");
+            }
+
+            string? unit = null;
+            if (unitText.Length == 0)
+            {
+                unit = meter?.Unit;
+                if (meter is not null && string.IsNullOrWhiteSpace(unit))
+                    problems.Add("Unit is required.");
+            }
+            else if (!Units.TryGetValue(unitText, out unit))
+            {
+                problems.Add("Unit must be gallons, cubic feet, or hundred cubic feet.");
+            }
+
+            if (problems.Count > 0 || meter is null)
+            {
+                if (problems.Count > 0)
+                    errors.Add(new ImportRowError(row.LineNumber, string.Join(' ', problems)));
+                continue;
+            }
+
+            var readType = readTypeText.Length == 0 ? "regular" : readTypeText;
+            rows.Add(new Reading
+            {
+                TenantId = tenantId,
+                ServiceLocationId = locationId,
+                MeterId = meter.MeterId,
+                ReadAt = readAt,
+                RegisterValue = register,
+                Unit = unit,
+                Multiplier = meter.Multiplier,
+                Source = sourceText.Length == 0 ? "import" : sourceText,
+                ReadType = readType,
+                EnteredAt = enteredAt,
+                ReaderNote = NullIfEmpty(Cell(row, noteColumn)),
+                Status = statusText.Length == 0 ? "valid" : statusText,
+                Estimated = readType.Equals("estimated", StringComparison.OrdinalIgnoreCase),
+                ImportBatchId = batchId
+            });
+        }
+
+        return new Evaluated<Reading>(Preview(rows.Count, errors), rows);
     }
 
     private static Dictionary<string, long> KeyMap(IEnumerable<(long Id, string Key)> pairs)
@@ -690,24 +873,6 @@ public static class DataImport
 
     private static bool TryDate(string text, out DateOnly value) =>
         DateOnly.TryParseExact(text, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out value);
-
-    private static readonly TimeZoneInfo Pacific = TimeZoneInfo.TryFindSystemTimeZoneById("America/Los_Angeles", out var pacific)
-        ? pacific
-        : TimeZoneInfo.FindSystemTimeZoneById("Pacific Standard Time");
-
-    private static DateTimeOffset PacificMidnightUtc(DateOnly date)
-    {
-        var local = DateTime.SpecifyKind(date.ToDateTime(TimeOnly.MinValue), DateTimeKind.Unspecified);
-        return new DateTimeOffset(TimeZoneInfo.ConvertTimeToUtc(local, Pacific), TimeSpan.Zero);
-    }
-
-    private static bool TryPlainDate(string text, out DateOnly value) =>
-        DateOnly.TryParseExact(
-            text,
-            ["yyyy-MM-dd", "M/d/yyyy"],
-            CultureInfo.InvariantCulture,
-            DateTimeStyles.None,
-            out value);
 
     private static bool TryDecimal(string text, out decimal value) =>
         decimal.TryParse(text, NumberStyles.Number, CultureInfo.InvariantCulture, out value);

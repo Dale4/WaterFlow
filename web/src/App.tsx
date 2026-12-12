@@ -14,6 +14,7 @@ import { MetersPage } from './pages/MetersPage.tsx'
 import { TransferPage } from './pages/TransferPage.tsx'
 import { LoginPage } from './pages/LoginPage.tsx'
 import { ProfilePage } from './pages/ProfilePage.tsx'
+import { RoutePage } from './pages/RoutePage.tsx'
 import { SettingsPage } from './pages/SettingsPage.tsx'
 
 export default function App() {
@@ -70,6 +71,14 @@ export default function App() {
                 <RequireAuth>
                   <LocationPage />
                 </RequireAuth>
+              }
+            />
+            <Route
+              path="/route"
+              element={
+                <RequireWriter>
+                  <RoutePage />
+                </RequireWriter>
               }
             />
             <Route
