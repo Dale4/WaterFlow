@@ -4,7 +4,7 @@ import { useAuth } from '../auth/auth-context.ts'
 import { canWrite } from '../auth/roles.ts'
 
 export function TopBar() {
-  const { status, profile, logout } = useAuth()
+  const { status, session, profile, logout } = useAuth()
   const navigate = useNavigate()
   const [open, setOpen] = useState(false)
   const menuRef = useRef<HTMLDivElement>(null)
@@ -44,7 +44,9 @@ export function TopBar() {
         {profile?.tenantId ? <NavLink to="/accounts">Accounts</NavLink> : null}
         {profile?.tenantId ? <NavLink to="/locations">Locations</NavLink> : null}
         {profile?.tenantId ? <NavLink to="/meters">Meters</NavLink> : null}
-        {profile?.tenantId && canImport ? <NavLink to="/route">Route</NavLink> : null}
+        {status === 'anonymous' || ((profile?.tenantId || session?.tenantId) && canWrite(profile?.role ?? session?.role)) ? (
+          <NavLink to="/route">Route</NavLink>
+        ) : null}
         {profile?.tenantId && canImport ? <NavLink to="/transfer">Transfer</NavLink> : null}
         {canImport ? <NavLink to="/import">Import</NavLink> : null}
         {isAdmin ? <NavLink to="/admin">Administration</NavLink> : null}

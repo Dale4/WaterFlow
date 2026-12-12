@@ -25,6 +25,17 @@ export function RequireWriter({ children }: { children: ReactNode }) {
   return children
 }
 
+export function RequireRoute({ children }: { children: ReactNode }) {
+  const { status, session, profile } = useAuth()
+  if (status === 'restoring') {
+    return <p className="lede">Checking session…</p>
+  }
+  if (status === 'signed-in' && !canWrite(profile?.role ?? session?.role)) {
+    return <Navigate to="/" replace />
+  }
+  return children
+}
+
 export function RequirePlatformAdmin({ children }: { children: ReactNode }) {
   const { status, profile } = useAuth()
   if (status === 'restoring') {

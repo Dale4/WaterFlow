@@ -1,6 +1,6 @@
 import { BrowserRouter, Route, Routes } from 'react-router'
 import { AuthProvider } from './auth/AuthProvider.tsx'
-import { RequireAuth, RequirePlatformAdmin, RequireWriter } from './auth/guards.tsx'
+import { RequireAuth, RequirePlatformAdmin, RequireRoute, RequireWriter } from './auth/guards.tsx'
 import { Shell } from './layout/Shell.tsx'
 import { AccountPage } from './pages/AccountPage.tsx'
 import { AccountsPage } from './pages/AccountsPage.tsx'
@@ -76,9 +76,9 @@ export default function App() {
             <Route
               path="/route"
               element={
-                <RequireWriter>
+                <RequireRoute>
                   <RoutePage />
-                </RequireWriter>
+                </RequireRoute>
               }
             />
             <Route

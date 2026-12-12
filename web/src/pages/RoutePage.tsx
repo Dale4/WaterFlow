@@ -1,15 +1,17 @@
 import { useEffect, useState } from 'react'
 import { formatAddress } from '../api/directory.ts'
-import {
-  createReading,
-  getRouteWalk,
-  readingErrorMessage,
-  type ReadingCreated,
-  type RouteWalk,
-} from '../api/readings.ts'
+import type { ReadingCreated } from '../api/readings.ts'
 import { useAuth } from '../auth/auth-context.ts'
 import { ReadingForm } from './ReadingForm.tsx'
 import { formatReadDate, formatRegister } from './reading-check.ts'
+import { captureFor, pacificToday, queueText } from './route-book.ts'
+import {
+  keepReadingQueued,
+  loadRouteBookQueued,
+  rememberedRoute,
+  rememberRoute,
+  type RouteBookView,
+} from './route-book-store.ts'
 
 function routeLabel(route: string) {
   return route.length === 0 ? 'No route' : `Route ${route}`
@@ -18,32 +20,49 @@ function routeLabel(route: string) {
 export function RoutePage() {
   const { session } = useAuth()
   const token = session?.token ?? ''
-  const [route, setRoute] = useState<string | undefined>(undefined)
-  const [walk, setWalk] = useState<RouteWalk | null>(null)
+  const tenantId = session?.tenantId ?? null
+  const [route, setRoute] = useState<string | undefined>(() => rememberedRoute())
+  const [view, setView] = useState<RouteBookView | null>(null)
   const [index, setIndex] = useState(0)
   const [loading, setLoading] = useState(true)
-  const [error, setError] = useState<string | null>(null)
   const [pending, setPending] = useState(false)
   const [saveError, setSaveError] = useState<string | null>(null)
-  const [saved, setSaved] = useState<ReadingCreated | null>(null)
+  const [acked, setAcked] = useState<ReadingCreated[]>([])
+  const [reloadKey, setReloadKey] = useState(0)
 
   useEffect(() => {
     let active = true
-    setLoading(true)
-    setError(null)
     void (async () => {
       try {
-        const next = await getRouteWalk(token, route)
+        const next = await loadRouteBookQueued({ token, tenantId, route })
         if (!active) {
           return
         }
-        setWalk(next)
+        setView(next)
+        if (next.created.length > 0) {
+          setAcked(next.created)
+        }
+        setIndex((current) => {
+          const count = next.walk?.stops.length ?? 0
+          if (count === 0) {
+            return 0
+          }
+          return Math.min(current, count - 1)
+        })
       } catch (caught) {
         if (!active) {
           return
         }
-        setWalk(null)
-        setError(readingErrorMessage(caught))
+        setView({
+          walk: null,
+          captures: [],
+          offline: true,
+          error: caught instanceof Error ? caught.message : 'This phone cannot store the route.',
+          note: null,
+          routeNames: [],
+          ownerId: null,
+          created: [],
+        })
       } finally {
         if (active) {
           setLoading(false)
@@ -53,60 +72,68 @@ export function RoutePage() {
     return () => {
       active = false
     }
-  }, [token, route])
+  }, [token, tenantId, route, reloadKey])
 
+  useEffect(() => {
+    function onOnline() {
+      setReloadKey((current) => current + 1)
+    }
+    window.addEventListener('online', onOnline)
+    return () => window.removeEventListener('online', onOnline)
+  }, [])
+
+  const walk = view?.walk ?? null
   const stops = walk?.stops ?? []
   const stop = stops[index] ?? null
+  const today = pacificToday()
+  const accepting = walk !== null && walk.readDate === today
+  const phone = walk && stop ? captureFor(view?.captures ?? [], stop.serviceLocationId, walk.readDate) : undefined
+  const serverSaved = stop ? acked.find((item) => item.serviceLocationId === stop.serviceLocationId) : undefined
+  const selected = walk?.route ?? route
+  const routeNames = view?.routeNames ?? []
+  const choices =
+    selected !== undefined && !routeNames.includes(selected) ? [selected, ...routeNames] : routeNames
+  const waiting = queueText((view?.captures ?? []).filter((item) => item.disposition === 'pending').length)
 
   function chooseRoute(next: string) {
-    setSaved(null)
     setSaveError(null)
+    setAcked([])
     setIndex(0)
     setRoute(next)
+    rememberRoute(next)
   }
 
   function go(nextIndex: number) {
-    setSaved(null)
     setSaveError(null)
+    setAcked([])
     setIndex(nextIndex)
   }
 
   async function onSave(value: { registerValue: number; readerNote: string }) {
-    if (!walk || !stop) {
+    if (!walk || !stop || !view?.ownerId) {
+      return
+    }
+    if (walk.readDate !== pacificToday()) {
+      setSaveError('Connect and open the route to download today.')
       return
     }
     setPending(true)
     setSaveError(null)
     try {
-      const created = await createReading(token, {
-        serviceLocationId: stop.serviceLocationId,
+      await keepReadingQueued({
+        tenantId: view.ownerId,
+        route: walk.route,
         readDate: walk.readDate,
+        serviceLocationId: stop.serviceLocationId,
         registerValue: value.registerValue,
         readerNote: value.readerNote.length === 0 ? null : value.readerNote,
-        source: 'route',
+        lastRegister: stop.lastRegister,
+        registerDigits: stop.registerDigits,
+        recentHigh: stop.recentHigh,
       })
-      setSaved(created)
-      setWalk((current) =>
-        current
-          ? {
-              ...current,
-              stops: current.stops.map((item) =>
-                item.serviceLocationId === stop.serviceLocationId
-                  ? {
-                      ...item,
-                      enteredToday: {
-                        id: created.id,
-                        registerValue: created.registerValue,
-                        status: created.status,
-                      },
-                    }
-                  : item,
-              ),
-            }
-          : current,
-      )
+      setReloadKey((current) => current + 1)
     } catch (caught) {
-      setSaveError(readingErrorMessage(caught))
+      setSaveError(caught instanceof Error ? caught.message : 'This reading could not be saved on this phone.')
     } finally {
       setPending(false)
     }
@@ -116,14 +143,11 @@ export function RoutePage() {
     <section className="page route-walk">
       <div className="route-head">
         <h1>Read route</h1>
-        {walk && walk.routes.length > 1 ? (
+        {choices.length > 1 ? (
           <label className="route-pick">
             Route
-            <select
-              value={walk.route}
-              onChange={(event) => chooseRoute(event.target.value)}
-            >
-              {walk.routes.map((item) => (
+            <select value={selected ?? ''} onChange={(event) => chooseRoute(event.target.value)}>
+              {choices.map((item) => (
                 <option key={item.length === 0 ? 'none' : item} value={item}>
                   {routeLabel(item)}
                 </option>
@@ -136,17 +160,29 @@ export function RoutePage() {
       </div>
       <p className="lede">
         Walk the route and enter the number on the dial. The last reading stays on screen. A lower number, or one much
-        higher than recent use, is saved as suspect.
+        higher than recent use, is saved as suspect. Readings stay on this phone until they can be sent.
       </p>
-      {loading ? <p className="hint">Loading the route…</p> : null}
-      {error ? (
+      {loading && !view ? <p className="hint">Loading the route…</p> : null}
+      {view?.error ? (
         <p className="error" role="alert">
-          {error}
+          {view.error}
         </p>
       ) : null}
-      {walk && !loading && stops.length === 0 ? (
-        <p className="hint">No meters are installed on this route.</p>
+      {waiting ? <p className="hint">{waiting}</p> : null}
+      {view?.note ? (
+        <p className="error" role="alert">
+          {view.note}
+        </p>
       ) : null}
+      {walk && accepting && view?.offline ? (
+        <p className="hint">Working from the route saved on this phone.</p>
+      ) : null}
+      {walk && !accepting ? (
+        <p className="hint">
+          This route is from {formatReadDate(walk.readDate)}. Connect and open the route to download today.
+        </p>
+      ) : null}
+      {walk && !loading && stops.length === 0 ? <p className="hint">No meters are installed on this route.</p> : null}
       {walk && stop ? (
         <>
           <p className="hint count">
@@ -165,18 +201,40 @@ export function RoutePage() {
           </p>
           {stop.enteredToday ? (
             <div className="reading-card">
-              <p className="eyebrow">Today's reading</p>
+              <p className="eyebrow">{accepting ? "Today's reading" : 'Reading'}</p>
               <p className="dial">{formatRegister(stop.enteredToday.registerValue)}</p>
-              {stop.enteredToday.status === 'suspect' ? <p className="warning">Saved as suspect.</p> : <p className="saved">Saved.</p>}
-              {saved && saved.serviceLocationId === stop.serviceLocationId
-                ? saved.warnings.map((warning) => (
+              {stop.enteredToday.status === 'suspect' ? (
+                <p className="warning">Saved as suspect.</p>
+              ) : (
+                <p className="saved">Saved.</p>
+              )}
+              {serverSaved?.warnings.map((warning) => (
+                <p className="warning" role="alert" key={warning.code}>
+                  {warning.message}
+                </p>
+              ))}
+            </div>
+          ) : phone ? (
+            <div className="reading-card">
+              <p className="eyebrow">{accepting ? "Today's reading" : 'Reading'}</p>
+              <p className="dial">{formatRegister(phone.registerValue)}</p>
+              {phone.disposition === 'exists' ? (
+                <p className="warning">This location already has a reading on that date.</p>
+              ) : (
+                <p className="saved">Saved on this phone.</p>
+              )}
+              {phone.disposition === 'pending'
+                ? phone.warnings.map((warning) => (
                     <p className="warning" role="alert" key={warning.code}>
                       {warning.message}
                     </p>
                   ))
                 : null}
+              {phone.disposition === 'pending' ? (
+                <p className="hint">It sends when you are back in range and signed in.</p>
+              ) : null}
             </div>
-          ) : (
+          ) : accepting ? (
             <ReadingForm
               key={stop.serviceLocationId}
               readDate={walk.readDate}
@@ -194,6 +252,12 @@ export function RoutePage() {
               large
               onSave={onSave}
             />
+          ) : (
+            <div className="reading-card">
+              <p className="eyebrow">{stop.lastKind === 'install' ? 'Install reading' : 'Last reading'}</p>
+              <p className="dial">{stop.lastRegister === null ? 'None yet' : formatRegister(stop.lastRegister)}</p>
+              {stop.lastReadAt ? <p className="hint">{formatReadDate(stop.lastReadAt)}</p> : null}
+            </div>
           )}
           {saveError ? (
             <p className="error" role="alert">
