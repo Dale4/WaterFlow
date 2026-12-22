@@ -1,6 +1,14 @@
 import { BrowserRouter, Route, Routes } from 'react-router'
 import { AuthProvider } from './auth/AuthProvider.tsx'
-import { RequireAuth, RequirePlatformAdmin, RequireRoute, RequireWriter } from './auth/guards.tsx'
+import {
+  RequireAuth,
+  RequirePlatformAdmin,
+  RequirePlatformHost,
+  RequireRoute,
+  RequireTenantHost,
+  RequireWriter,
+} from './auth/guards.tsx'
+import { readHost } from './host.ts'
 import { Shell } from './layout/Shell.tsx'
 import { AccountPage } from './pages/AccountPage.tsx'
 import { AccountsPage } from './pages/AccountsPage.tsx'
@@ -17,8 +25,14 @@ import { ProfilePage } from './pages/ProfilePage.tsx'
 import { ReadingsPage } from './pages/ReadingsPage.tsx'
 import { RoutePage } from './pages/RoutePage.tsx'
 import { SettingsPage } from './pages/SettingsPage.tsx'
+import { UnknownHostPage } from './pages/UnknownHostPage.tsx'
 
 export default function App() {
+  const host = readHost()
+  if (host.kind === 'unknown') {
+    return <UnknownHostPage />
+  }
+
   return (
     <AuthProvider>
       <BrowserRouter>
@@ -29,81 +43,101 @@ export default function App() {
             <Route
               path="/accounts"
               element={
-                <RequireAuth>
-                  <AccountsPage />
-                </RequireAuth>
+                <RequireTenantHost>
+                  <RequireAuth>
+                    <AccountsPage />
+                  </RequireAuth>
+                </RequireTenantHost>
               }
             />
             <Route
               path="/accounts/:accountId"
               element={
-                <RequireAuth>
-                  <AccountPage />
-                </RequireAuth>
+                <RequireTenantHost>
+                  <RequireAuth>
+                    <AccountPage />
+                  </RequireAuth>
+                </RequireTenantHost>
               }
             />
             <Route
               path="/locations"
               element={
-                <RequireAuth>
-                  <LocationsPage />
-                </RequireAuth>
+                <RequireTenantHost>
+                  <RequireAuth>
+                    <LocationsPage />
+                  </RequireAuth>
+                </RequireTenantHost>
               }
             />
             <Route
               path="/meters"
               element={
-                <RequireAuth>
-                  <MetersPage />
-                </RequireAuth>
+                <RequireTenantHost>
+                  <RequireAuth>
+                    <MetersPage />
+                  </RequireAuth>
+                </RequireTenantHost>
               }
             />
             <Route
               path="/readings"
               element={
-                <RequireAuth>
-                  <ReadingsPage />
-                </RequireAuth>
+                <RequireTenantHost>
+                  <RequireAuth>
+                    <ReadingsPage />
+                  </RequireAuth>
+                </RequireTenantHost>
               }
             />
             <Route
               path="/locations/new"
               element={
-                <RequireWriter>
-                  <LocationCreatePage />
-                </RequireWriter>
+                <RequireTenantHost>
+                  <RequireWriter>
+                    <LocationCreatePage />
+                  </RequireWriter>
+                </RequireTenantHost>
               }
             />
             <Route
               path="/locations/:locationId"
               element={
-                <RequireAuth>
-                  <LocationPage />
-                </RequireAuth>
+                <RequireTenantHost>
+                  <RequireAuth>
+                    <LocationPage />
+                  </RequireAuth>
+                </RequireTenantHost>
               }
             />
             <Route
               path="/route"
               element={
-                <RequireRoute>
-                  <RoutePage />
-                </RequireRoute>
+                <RequireTenantHost>
+                  <RequireRoute>
+                    <RoutePage />
+                  </RequireRoute>
+                </RequireTenantHost>
               }
             />
             <Route
               path="/transfer"
               element={
-                <RequireWriter>
-                  <TransferPage />
-                </RequireWriter>
+                <RequireTenantHost>
+                  <RequireWriter>
+                    <TransferPage />
+                  </RequireWriter>
+                </RequireTenantHost>
               }
             />
             <Route
               path="/import"
               element={
-                <RequireWriter>
-                  <ImportPage />
-                </RequireWriter>
+                <RequireTenantHost>
+                  <RequireWriter>
+                    <ImportPage />
+                  </RequireWriter>
+                </RequireTenantHost>
               }
             />
             <Route
@@ -125,9 +159,11 @@ export default function App() {
             <Route
               path="/admin"
               element={
-                <RequirePlatformAdmin>
-                  <AdminPage />
-                </RequirePlatformAdmin>
+                <RequirePlatformHost>
+                  <RequirePlatformAdmin>
+                    <AdminPage />
+                  </RequirePlatformAdmin>
+                </RequirePlatformHost>
               }
             />
           </Routes>

@@ -59,13 +59,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, [])
 
-  async function login(email: string, password: string, tenantName: string) {
+  async function login(email: string, password: string) {
     const response = await apiFetch('/auth/login', {
       method: 'POST',
       body: {
         email,
         password,
-        tenantName: tenantName.trim() === '' ? null : tenantName.trim(),
       },
     })
 

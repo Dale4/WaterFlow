@@ -23,8 +23,8 @@ public class ServiceLocationTenantFilterTests : IClassFixture<WaterFlowApiFactor
         {
             var db = writeScope.ServiceProvider.GetRequiredService<WaterFlowDbContext>();
             db.Tenants.AddRange(
-                new Tenant { Id = firstId, Name = $"First {firstId:N}" },
-                new Tenant { Id = secondId, Name = $"Second {secondId:N}" });
+                TestHosts.NewTenant(firstId, $"First {firstId:N}"),
+                TestHosts.NewTenant(secondId, $"Second {secondId:N}"));
             db.ServiceLocations.AddRange(
                 new ServiceLocation
                 {

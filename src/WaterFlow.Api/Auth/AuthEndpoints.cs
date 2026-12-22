@@ -27,6 +27,7 @@ public static class AuthEndpoints
         UserManager<ApplicationUser> users,
         SignInManager<ApplicationUser> signIn,
         WaterFlowDbContext db,
+        CurrentTenant currentTenant,
         JwtTokenService tokens)
     {
         if (string.IsNullOrWhiteSpace(request.Email) || string.IsNullOrWhiteSpace(request.Password))
@@ -42,40 +43,22 @@ public static class AuthEndpoints
         if (!result.Succeeded)
             return Unauthorized("invalid_credentials");
 
-        var memberships = await db.Memberships
-            .Where(membership => membership.UserId == user.Id)
-            .ToListAsync();
-
-        var isPlatformAdmin = await db.PlatformAdmins.AnyAsync(admin => admin.UserId == user.Id);
-
-        var tenantName = request.TenantName?.Trim();
-        if (!string.IsNullOrEmpty(tenantName))
+        if (currentTenant.IsPlatform)
         {
-            var tenant = await db.Tenants.SingleOrDefaultAsync(
-                item => item.Name.ToLower() == tenantName.ToLower());
-            if (tenant is null)
+            var isPlatformAdmin = await db.PlatformAdmins.AnyAsync(admin => admin.UserId == user.Id);
+            if (!isPlatformAdmin)
                 return Unauthorized("invalid_credentials");
 
-            var membership = memberships.SingleOrDefault(item => item.TenantId == tenant.Id);
-            if (membership is null)
-                return Unauthorized("invalid_credentials");
-
-            return TenantLogin(tokens, user, membership);
+            var (platformToken, platformExpires) = tokens.CreatePlatform(user);
+            return Results.Ok(new LoginResponse(platformToken, platformExpires, null, null, AuthClaimTypes.PlatformAdmin));
         }
 
-        if (isPlatformAdmin)
-        {
-            var (token, expiresAt) = tokens.CreatePlatform(user);
-            return Results.Ok(new LoginResponse(token, expiresAt, null, null, AuthClaimTypes.PlatformAdmin));
-        }
-
-        if (memberships.Count == 1)
-            return TenantLogin(tokens, user, memberships[0]);
-
-        if (memberships.Count == 0)
+        var membership = await db.Memberships.SingleOrDefaultAsync(item =>
+            item.UserId == user.Id && item.TenantId == currentTenant.Id);
+        if (membership is null)
             return Unauthorized("invalid_credentials");
 
-        return Results.Json(new ErrorResponse("tenant_required"), statusCode: StatusCodes.Status400BadRequest);
+        return TenantLogin(tokens, user, membership);
     }
 
     private static IResult TenantLogin(JwtTokenService tokens, ApplicationUser user, Membership membership)
@@ -225,7 +208,7 @@ public static class AuthEndpoints
         Results.Json(new ErrorResponse(error), statusCode: StatusCodes.Status401Unauthorized);
 }
 
-public sealed record LoginRequest(string Email, string Password, string? TenantName);
+public sealed record LoginRequest(string Email, string Password);
 
 public sealed record LoginResponse(string Token, DateTimeOffset ExpiresAt, Guid? TenantId, string? Role, string? PlatformRole);
 

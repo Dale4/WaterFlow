@@ -8,6 +8,7 @@ export type PlatformAdminRow = {
 export type TenantRow = {
   id: string
   name: string
+  slug: string
 }
 
 export type MembershipRow = {
@@ -23,7 +24,9 @@ const errorText: Record<string, string> = {
   invalid_password: 'The password does not meet the rules. Use 8 characters with upper, lower, a digit, and a symbol.',
   invalid_user: 'Enter the required account fields.',
   invalid_tenant: 'Enter a tenant name.',
+  invalid_slug: 'Enter a slug of lowercase letters, digits, and hyphens.',
   tenant_name_in_use: 'A tenant with that name already exists.',
+  tenant_slug_in_use: 'A tenant with that slug already exists.',
   invalid_role: 'Choose a role.',
   last_platform_admin: 'The last platform admin cannot be removed.',
   request_failed: 'The API did not respond.',
@@ -74,8 +77,14 @@ export function listTenants(token: string) {
   return readJson<TenantRow[]>('/tenants', token)
 }
 
-export function createTenant(token: string, name: string, operatorUserName: string, operatorPassword: string) {
-  return send('/tenants', token, 'POST', { name, operatorUserName, operatorPassword })
+export function createTenant(
+  token: string,
+  name: string,
+  slug: string,
+  operatorUserName: string,
+  operatorPassword: string,
+) {
+  return send('/tenants', token, 'POST', { name, slug, operatorUserName, operatorPassword })
 }
 
 export function renameTenant(token: string, tenantId: string, name: string) {

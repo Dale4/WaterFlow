@@ -18,6 +18,7 @@ public class ServiceChangeIntegrationTests : IClassFixture<WaterFlowApiFactory>
 
     private readonly WaterFlowApiFactory _factory;
     private readonly HttpClient _client;
+    private readonly TokenHosts _hosts = new();
 
     public ServiceChangeIntegrationTests(WaterFlowApiFactory factory)
     {
@@ -310,10 +311,12 @@ public class ServiceChangeIntegrationTests : IClassFixture<WaterFlowApiFactory>
         var email = $"service-{Guid.NewGuid():N}@example.com";
         await CreateUserAsync(email, role, id, name);
 
-        var login = await _client.PostAsJsonAsync("/auth/login", new LoginRequest(email, Password, null));
+        var slug = await SlugAsync(id);
+        var login = await TestLogin.TenantAsync(_client, email, Password, slug);
         Assert.Equal(HttpStatusCode.OK, login.StatusCode);
         var body = await login.Content.ReadFromJsonAsync<LoginResponse>();
         Assert.NotNull(body);
+        _hosts.Remember(body.Token, slug);
         return (id, body.Token);
     }
 
@@ -324,7 +327,7 @@ public class ServiceChangeIntegrationTests : IClassFixture<WaterFlowApiFactory>
         var db = scope.ServiceProvider.GetRequiredService<WaterFlowDbContext>();
         if (!await db.Tenants.AnyAsync(tenant => tenant.Id == tenantId))
         {
-            db.Tenants.Add(new Tenant { Id = tenantId, Name = tenantName });
+            db.Tenants.Add(TestHosts.NewTenant(tenantId, tenantName));
             await db.SaveChangesAsync();
         }
 
@@ -343,10 +346,7 @@ public class ServiceChangeIntegrationTests : IClassFixture<WaterFlowApiFactory>
 
     private async Task<HttpResponseMessage> SendAsync(string token, object? body, HttpMethod? method = null, string path = "/service-changes")
     {
-        var request = new HttpRequestMessage(method ?? (body is null ? HttpMethod.Get : HttpMethod.Post), path);
-        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
-        if (body is not null)
-            request.Content = JsonContent.Create(body);
+        var request = TestLogin.Authorized(token, method ?? (body is null ? HttpMethod.Get : HttpMethod.Post), path, _hosts, body);
         return await _client.SendAsync(request);
     }
 
@@ -362,6 +362,13 @@ public class ServiceChangeIntegrationTests : IClassFixture<WaterFlowApiFactory>
     {
         using var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
         return document.RootElement.GetProperty("error").GetString();
+    }
+
+    private async Task<string> SlugAsync(Guid tenantId)
+    {
+        await using var scope = _factory.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<WaterFlowDbContext>();
+        return (await db.Tenants.SingleAsync(tenant => tenant.Id == tenantId)).Slug;
     }
 
     private async Task<List<AccountService>> LinksAsync(Guid tenantId, long locationId)

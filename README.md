@@ -11,7 +11,8 @@ ASP.NET Core 10 Minimal API scaffold, packaged as a Docker image.
 | GET | `/hello2` | Plain-text greeting (v2) |
 | GET | `/health` | Health check |
 | GET | `/openapi/v1.json` | OpenAPI document |
-| POST | `/auth/login` | Email and password. Returns a 30-minute JWT |
+| POST | `/auth/login` | Email and password. The host selects the tenant. Returns a 30-minute JWT |
+| GET | `/tenant` | Host tenant name and slug. Tenant hosts only |
 | GET | `/auth/me` | Caller identity. Accepts a platform token or a tenant token |
 | POST | `/auth/change-password` | Signed-in user changes their password |
 | POST | `/auth/forgot-password` | Starts a reset. Does not return the token |
@@ -36,13 +37,29 @@ A person belongs to a water system through a `Membership` row. The role on that 
 | Board | Read that tenant |
 | Homeowner | Read that tenant |
 
-`PlatformAdmin` is not a membership. That token has `platform_role` and no `tenant_id`. Omit `tenantName` at login to get it. Send `tenantName` when the same person should sign in as a member of that water system. A user who is not a platform admin and has several memberships must send `tenantName`. The name is matched without regard to case. The token still carries `tenant_id`.
+`PlatformAdmin` is not a membership. That token has `platform_role` and no `tenant_id`. Sign in on the platform host to get it. Sign in on a tenant host to get a membership token for that water system. The login body is email and password only. The host selects the tenant.
 
-Startup does not create a water system. After signing in as the platform admin, create the first one with `POST /tenants`. The body is the tenant name (for example `New Avenue`), the operator username, and the operator password. The username is stored as both the login name and the email. A duplicate tenant name returns 409.
+Hosts:
+
+| Host | Use |
+| --- | --- |
+| `waterflowsys.com` | Platform admin |
+| `newave.waterflowsys.com` | New Ave Mutual Water |
+| `{slug}.waterflowsys.com` | Other production tenants |
+| `dev.waterflowsys.com` | Platform admin in non-prod |
+| `{slug}.dev.waterflowsys.com` | Tenants in non-prod |
+| `waterflowsys.localhost` | Local platform |
+| `{slug}.localhost` | Local tenant, for example `newave.localhost` |
+
+An unknown host returns 404. A JWT is accepted only on the host that issued it. `/health` is allowed on any host so a load balancer can check the task.
+
+Startup does not create a water system. After signing in as the platform admin on the platform host, create the first one with `POST /tenants`. The body is the tenant name (for example `New Ave Mutual Water`), the slug (`newave`), the operator username, and the operator password. The username is stored as both the login name and the email. A duplicate tenant name or slug returns 409.
 
 `POST /tenants/{tenantId}/operators` is the recovery path when that tenant's operator cannot sign in. A new username creates an Operator. An existing username that is not already a member of that tenant gets an Operator membership, and the password is left unchanged. Billing clerks, board members, and homeowners are still created with `POST /auth/users` by a tenant Operator.
 
-Later business tables carry `TenantId` and are filtered to the tenant in the token.
+Later business tables carry `TenantId` and are filtered to the tenant selected by the host. The JWT `tenant_id` must match that host.
+
+This cutover uses a new empty database. Startup applies the Initial schema, which already includes `Tenant.Slug`. Do not reuse the previous database.
 
 There is no public registration. Do not put the database password or JWT signing key in `appsettings.json`.
 
@@ -77,7 +94,10 @@ The HTTP profile listens on `http://localhost:5080`.
 ```bash
 curl http://localhost:5080/hello
 curl http://localhost:5080/health
+curl -H "Host: newave.localhost" http://localhost:5080/tenant
 ```
+
+`localhost` is the platform host. Tenant API calls must send the tenant host, for example `Host: newave.localhost`.
 
 ## Web
 
@@ -90,11 +110,11 @@ npm install --prefix web
 npm run dev --prefix web
 ```
 
-The dev server listens on `http://localhost:5173`. The browser calls `/api` on that server. Vite forwards those requests to `http://localhost:5080` and strips the `/api` prefix, so `POST /api/auth/login` reaches `POST /auth/login`. Leave `VITE_API_BASE_URL` unset locally. It defaults to `/api`.
+The dev server listens on port 5173 and accepts `*.localhost`. Open the platform at `http://waterflowsys.localhost:5173` and New Ave at `http://newave.localhost:5173`. The browser calls `/api` on that server. Vite forwards those requests to `http://localhost:5080`, strips the `/api` prefix, and keeps the original Host, so `POST /api/auth/login` on `newave.localhost` reaches `POST /auth/login` for that tenant. Leave `VITE_API_BASE_URL` unset locally. It defaults to `/api`.
 
-Sign in with an existing account. Leave tenant id blank for a platform admin or an account with one membership. The app stores the JWT in `sessionStorage` and loads `GET /auth/me`. Log out clears that session. A refresh keeps the session until the token is missing or `/auth/me` returns 401.
+Sign in with email and password. The address selects the tenant. The app stores the JWT in `sessionStorage` and loads `GET /auth/me`. Log out clears that session. A refresh keeps the session until the token is missing or `/auth/me` returns 401.
 
-Deploy is a separate step. Build with `VITE_API_BASE_URL=/waterflow`, upload the `web/dist` files to a private S3 bucket, and serve them with CloudFront. Send `/waterflow/*` to the existing load balancer. This repository does not create that bucket or distribution.
+Deploy is a separate step. After wildcard DNS and TLS exist, build with `VITE_API_BASE_URL=/api`, upload the `web/dist` files to a private S3 bucket, and serve them with CloudFront on `waterflowsys.com` and `*.waterflowsys.com`. Send `/api/*` on every host to the load balancer. This repository does not create that bucket, distribution, certificate, or DNS. `ASPNETCORE_PATHBASE=/waterflow` remains available only if a transitional load balancer still needs the old path prefix.
 
 ## Tests
 
@@ -154,14 +174,16 @@ After the image is in ECR, and after the app-platform env exists, point the serv
 .\scripts\deploy-to-fargate.ps1 -Env test
 ```
 
-Dev API (HTTP, path prefix `/waterflow`):
+Destroy the current system and deploy against a new empty database. The target public hosts are `waterflowsys.com`, `*.waterflowsys.com`, and `*.dev.waterflowsys.com`. Wildcard DNS and TLS live in the app-platform stack.
+
+Until that stack serves those hosts, a transitional ALB may still use the `/waterflow` path prefix:
 
 ```powershell
 curl http://app-plat-dev-926912358.us-west-1.elb.amazonaws.com/waterflow/hello
 curl http://app-plat-dev-926912358.us-west-1.elb.amazonaws.com/waterflow/health
 ```
 
-That URL works after an image that includes `UsePathBase` is pushed to ECR and this script has been run. The ALB only forwards `/waterflow/*`; without PathBase, `/waterflow/hello` is a 404 with an empty body.
+That URL works only while `ASPNETCORE_PATHBASE=/waterflow` is set. The ALB host must still be a recognized platform or tenant host, or the request returns 404. `/health` is exempt.
 
 Run this with your AWS CLI user (not GitHub). Use it when a new image has been pushed, and again after you destroy and recreate the env. CloudFormation comes up on nginx and does not set the platform seed. `.\scripts\deploy-to-fargate.ps1` registers a new task revision, writes `Seed__OperatorEmail` and `Seed__OperatorPassword`, and updates the service to that revision.
 
