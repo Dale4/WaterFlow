@@ -25,7 +25,7 @@ public static class TenantEndpoints
     {
         var rows = await db.Tenants
             .OrderBy(tenant => tenant.Name)
-            .Select(tenant => new TenantResponse(tenant.Id, tenant.Name))
+            .Select(tenant => new TenantResponse(tenant.Id, tenant.Name, tenant.Slug))
             .ToListAsync();
         return Results.Ok(rows);
     }
@@ -39,17 +39,23 @@ public static class TenantEndpoints
         var userName = request.OperatorUserName?.Trim() ?? "";
         if (name.Length == 0 || userName.Length == 0 || string.IsNullOrWhiteSpace(request.OperatorPassword))
             return Results.Json(new ErrorResponse("invalid_tenant"), statusCode: StatusCodes.Status400BadRequest);
+        if (!TenantSlug.TryNormalize(request.Slug, out var slug))
+            return Results.Json(new ErrorResponse("invalid_slug"), statusCode: StatusCodes.Status400BadRequest);
 
         var nameTaken = await db.Tenants.AnyAsync(tenant => tenant.Name.ToLower() == name.ToLower());
         if (nameTaken)
             return Results.Json(new ErrorResponse("tenant_name_in_use"), statusCode: StatusCodes.Status409Conflict);
 
-        var tenant = new Tenant { Id = Guid.NewGuid(), Name = name };
+        var slugTaken = await db.Tenants.AnyAsync(tenant => tenant.Slug == slug);
+        if (slugTaken)
+            return Results.Json(new ErrorResponse("tenant_slug_in_use"), statusCode: StatusCodes.Status409Conflict);
+
+        var tenant = new Tenant { Id = Guid.NewGuid(), Name = name, Slug = slug };
         var added = await AddOperatorMembershipAsync(users, db, tenant, userName, request.OperatorPassword, createTenant: true);
         if (added.Error is not null)
             return added.Error;
 
-        return Results.Created($"/tenants/{tenant.Id}", new CreatedTenantResponse(tenant.Id, tenant.Name, added.UserId!));
+        return Results.Created($"/tenants/{tenant.Id}", new CreatedTenantResponse(tenant.Id, tenant.Name, tenant.Slug, added.UserId!));
     }
 
     private static async Task<IResult> AddOperator(
@@ -92,7 +98,7 @@ public static class TenantEndpoints
 
         tenant.Name = name;
         await db.SaveChangesAsync();
-        return Results.Ok(new TenantResponse(tenant.Id, tenant.Name));
+        return Results.Ok(new TenantResponse(tenant.Id, tenant.Name, tenant.Slug));
     }
 
     private static async Task<IResult> DeleteTenant(
@@ -247,15 +253,15 @@ public static class TenantEndpoints
     }
 }
 
-public sealed record CreateTenantRequest(string Name, string OperatorUserName, string OperatorPassword);
+public sealed record CreateTenantRequest(string Name, string Slug, string OperatorUserName, string OperatorPassword);
 
-public sealed record CreatedTenantResponse(Guid TenantId, string Name, string OperatorUserId);
+public sealed record CreatedTenantResponse(Guid TenantId, string Name, string Slug, string OperatorUserId);
 
 public sealed record AddOperatorRequest(string UserName, string? Password);
 
 public sealed record CreatedOperatorResponse(string UserId, Guid TenantId);
 
-public sealed record TenantResponse(Guid Id, string Name);
+public sealed record TenantResponse(Guid Id, string Name, string Slug);
 
 public sealed record RenameTenantRequest(string? Name);
 

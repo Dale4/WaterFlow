@@ -27,6 +27,7 @@ public class ReadingIntegrationTests : IClassFixture<WaterFlowApiFactory>
 
     private readonly WaterFlowApiFactory _factory;
     private readonly HttpClient _client;
+    private readonly TokenHosts _hosts = new();
 
     public ReadingIntegrationTests(WaterFlowApiFactory factory)
     {
@@ -295,12 +296,8 @@ public class ReadingIntegrationTests : IClassFixture<WaterFlowApiFactory>
         return await _client.SendAsync(request);
     }
 
-    private static HttpRequestMessage Authorized(string token, HttpMethod method, string path)
-    {
-        var request = new HttpRequestMessage(method, path);
-        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
-        return request;
-    }
+    private HttpRequestMessage Authorized(string token, HttpMethod method, string path) =>
+        TestLogin.Authorized(token, method, path, _hosts);
 
     private async Task<HttpResponseMessage> UploadAsync(string token, string path, string csv)
     {
@@ -332,10 +329,12 @@ public class ReadingIntegrationTests : IClassFixture<WaterFlowApiFactory>
         var tenantId = Guid.NewGuid();
         var email = $"read-{Guid.NewGuid():N}@example.com";
         await CreateUserAsync(email, role, tenantId, $"Read {tenantId:N}");
-        var login = await _client.PostAsJsonAsync("/auth/login", new LoginRequest(email, Password, null));
+        var slug = TestHosts.SlugFor(tenantId);
+        var login = await TestLogin.TenantAsync(_client, email, Password, slug);
         Assert.Equal(HttpStatusCode.OK, login.StatusCode);
         var body = await login.Content.ReadFromJsonAsync<LoginResponse>();
         Assert.NotNull(body);
+        _hosts.Remember(body.Token, slug);
         return (tenantId, body.Token, email);
     }
 
@@ -344,7 +343,7 @@ public class ReadingIntegrationTests : IClassFixture<WaterFlowApiFactory>
         await using var scope = _factory.Services.CreateAsyncScope();
         var users = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
         var db = scope.ServiceProvider.GetRequiredService<WaterFlowDbContext>();
-        db.Tenants.Add(new Tenant { Id = tenantId, Name = tenantName });
+        db.Tenants.Add(TestHosts.NewTenant(tenantId, tenantName));
         await db.SaveChangesAsync();
         var user = new ApplicationUser { UserName = email, Email = email, EmailConfirmed = true };
         var created = await users.CreateAsync(user, Password);

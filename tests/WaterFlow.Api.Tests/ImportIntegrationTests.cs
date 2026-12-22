@@ -33,6 +33,7 @@ public class ImportIntegrationTests : IClassFixture<WaterFlowApiFactory>
 
     private readonly WaterFlowApiFactory _factory;
     private readonly HttpClient _client;
+    private readonly TokenHosts _hosts = new();
 
     public ImportIntegrationTests(WaterFlowApiFactory factory)
     {
@@ -282,8 +283,7 @@ public class ImportIntegrationTests : IClassFixture<WaterFlowApiFactory>
     public async Task PreviewAccounts_MissingFile_ReturnsFileRequired()
     {
         var (_, token) = await SignInAsync();
-        var request = new HttpRequestMessage(HttpMethod.Post, "/imports/accounts/preview");
-        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        var request = TestLogin.Authorized(token, HttpMethod.Post, "/imports/accounts/preview", _hosts);
         request.Content = new MultipartFormDataContent();
 
         var response = await _client.SendAsync(request);
@@ -704,17 +704,18 @@ public class ImportIntegrationTests : IClassFixture<WaterFlowApiFactory>
         var email = $"import-{Guid.NewGuid():N}@example.com";
         await CreateUserAsync(email, role, tenantId, $"Import {tenantId:N}");
 
-        var login = await _client.PostAsJsonAsync("/auth/login", new LoginRequest(email, Password, null));
+        var slug = TestHosts.SlugFor(tenantId);
+        var login = await TestLogin.TenantAsync(_client, email, Password, slug);
         Assert.Equal(HttpStatusCode.OK, login.StatusCode);
         var body = await login.Content.ReadFromJsonAsync<LoginResponse>();
         Assert.NotNull(body);
+        _hosts.Remember(body.Token, slug);
         return (tenantId, body.Token);
     }
 
     private async Task<HttpResponseMessage> UploadAsync(string token, string path, string csv)
     {
-        var request = new HttpRequestMessage(HttpMethod.Post, path);
-        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        var request = TestLogin.Authorized(token, HttpMethod.Post, path, _hosts);
         var content = new MultipartFormDataContent();
         var file = new ByteArrayContent(Encoding.UTF8.GetBytes(csv));
         file.Headers.ContentType = new MediaTypeHeaderValue("text/csv");
@@ -725,8 +726,7 @@ public class ImportIntegrationTests : IClassFixture<WaterFlowApiFactory>
 
     private async Task<ImportStatusResponse> StatusAsync(string token)
     {
-        var request = new HttpRequestMessage(HttpMethod.Get, "/imports/status");
-        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        var request = TestLogin.Authorized(token, HttpMethod.Get, "/imports/status", _hosts);
         var response = await _client.SendAsync(request);
         response.EnsureSuccessStatusCode();
         var status = await response.Content.ReadFromJsonAsync<ImportStatusResponse>();
@@ -771,7 +771,7 @@ public class ImportIntegrationTests : IClassFixture<WaterFlowApiFactory>
         await using var scope = _factory.Services.CreateAsyncScope();
         var users = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
         var db = scope.ServiceProvider.GetRequiredService<WaterFlowDbContext>();
-        db.Tenants.Add(new Tenant { Id = tenantId, Name = tenantName });
+        db.Tenants.Add(TestHosts.NewTenant(tenantId, tenantName));
         await db.SaveChangesAsync();
 
         var user = new ApplicationUser { UserName = email, Email = email, EmailConfirmed = true };

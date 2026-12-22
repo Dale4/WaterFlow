@@ -1,17 +1,22 @@
 # Dev load balancer. Replace this host after destroy-env and a new deploy.
 # The number in the name changes every time the environment is recreated.
+# Send a platform or tenant Host header. The load balancer name is not a WaterFlow host.
 @host = http://app-plat-dev-1138993883.us-west-1.elb.amazonaws.com/waterflow
+@platformHost = dev.waterflowsys.com
 
 GET {{host}}/
+Host: {{platformHost}}
 Accept: application/json
 
 ###
 
 GET {{host}}/hello
+Host: {{platformHost}}
 
 ###
 
 GET {{host}}/hello2
+Host: {{platformHost}}
 
 ###
 
@@ -20,6 +25,7 @@ GET {{host}}/health
 ###
 
 GET {{host}}/openapi/v1.json
+Host: {{platformHost}}
 Accept: application/json
 
 ###

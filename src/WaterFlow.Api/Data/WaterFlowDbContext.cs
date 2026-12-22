@@ -56,9 +56,12 @@ public class WaterFlowDbContext : IdentityDbContext<ApplicationUser>
     {
         base.OnModelCreating(builder);
 
-        builder.Entity<Tenant>()
-            .HasIndex(tenant => tenant.Name)
-            .IsUnique();
+        builder.Entity<Tenant>(entity =>
+        {
+            entity.Property(tenant => tenant.Slug).HasMaxLength(TenantSlug.MaxLength);
+            entity.HasIndex(tenant => tenant.Name).IsUnique();
+            entity.HasIndex(tenant => tenant.Slug).IsUnique();
+        });
 
         builder.Entity<PlatformAdmin>(entity =>
         {

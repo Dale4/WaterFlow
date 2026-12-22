@@ -13,6 +13,11 @@ GET {{host}}/health
 
 ###
 
+GET {{host}}/tenant
+Host: newave.localhost
+
+###
+
 GET {{host}}/openapi/v1.json
 Accept: application/json
 

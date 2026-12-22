@@ -41,9 +41,11 @@ In VS Code / Cursor, run the `test` task from `.vscode/tasks.json`.
 
 The host uses SQLite, not RDS. Identity and JWT settings are supplied by the test factory.
 
-- Successful login returns a JWT that `GET /auth/me` accepts for that tenant
-- A platform admin who omits `tenantName` gets a platform token; sending `tenantName` returns that membership
-- `POST /tenants` creates a tenant whose operator can log in
+- Successful login on the tenant host returns a JWT that `GET /auth/me` accepts for that tenant
+- A platform admin signs in on the platform host; the same person signs in on a tenant host to get that membership
+- `POST /tenants` creates a tenant with a slug whose operator can log in on that tenant host
+- An unknown host returns 404
+- A tenant login or token is rejected on another tenant host
 - `POST /tenants/{tenantId}/operators` adds another Operator, including an existing username without changing that password
 - `POST /platform-admins` adds another platform admin, including an existing username without changing that password
 - `DELETE /platform-admins/{userId}` removes that admin and refuses to remove the last one
@@ -51,7 +53,7 @@ The host uses SQLite, not RDS. Identity and JWT settings are supplied by the tes
 - Wrong password returns `invalid_credentials`
 - Five failed logins lock the account
 - `GET /auth/me` without a token returns 401
-- A member of another tenant cannot log in as New Avenue or set a New Avenue user's password
+- A member of another tenant cannot log in on the New Avenue host or set a New Avenue user's password
 
 The integration class uses `IClassFixture<WaterFlowApiFactory>` so one test host is created per class.
 

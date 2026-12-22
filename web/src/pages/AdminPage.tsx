@@ -86,7 +86,9 @@ export function AdminPage() {
 
   const needle = search.trim().toLowerCase()
   const visibleAdmins = platformAdmins.filter((row) => needle === '' || row.email.toLowerCase().includes(needle))
-  const visibleTenants = tenants.filter((row) => needle === '' || row.name.toLowerCase().includes(needle))
+  const visibleTenants = tenants.filter(
+    (row) => needle === '' || row.name.toLowerCase().includes(needle) || row.slug.toLowerCase().includes(needle),
+  )
   const visibleMembers = memberships.filter((row) => {
     if (needle === '') return true
     return [row.email, row.tenantName, row.role].some((value) => value.toLowerCase().includes(needle))
@@ -138,10 +140,11 @@ export function AdminPage() {
       ) : null}
       {!loading && tab === 'tenants' ? (
         <DataTable
-          columns={['Name', 'Actions']}
+          columns={['Name', 'Slug', 'Actions']}
           empty="No tenants match this search."
           rows={visibleTenants.map((row) => [
             row.name,
+            row.slug,
             <RowActions
               key={row.id}
               onEdit={() => setEditor({ kind: 'edit-tenant', row })}
@@ -403,6 +406,7 @@ function TenantCreateForm({
   onSaved: () => void
 }) {
   const [name, setName] = useState('')
+  const [slug, setSlug] = useState('')
   const [operatorUserName, setOperatorUserName] = useState('')
   const [operatorPassword, setOperatorPassword] = useState('')
   const [error, setError] = useState<string | null>(null)
@@ -413,7 +417,7 @@ function TenantCreateForm({
     setPending(true)
     setError(null)
     try {
-      await createTenant(token, name.trim(), operatorUserName.trim(), operatorPassword)
+      await createTenant(token, name.trim(), slug.trim(), operatorUserName.trim(), operatorPassword)
       onSaved()
     } catch (caught) {
       setError(errorMessage(caught))
@@ -429,6 +433,11 @@ function TenantCreateForm({
         Name
         <input value={name} required onChange={(event) => setName(event.target.value)} />
       </label>
+      <label>
+        Slug
+        <input value={slug} required onChange={(event) => setSlug(event.target.value)} />
+      </label>
+      <p className="hint">The slug is the subdomain, for example newave.waterflowsys.com.</p>
       <label>
         Operator username
         <input
@@ -494,6 +503,7 @@ function TenantRenameForm({
         Name
         <input value={name} required onChange={(event) => setName(event.target.value)} />
       </label>
+      <p className="hint">Slug {tenant.slug} stays the host for this water system.</p>
       {error ? (
         <p className="error" role="alert">
           {error}

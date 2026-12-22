@@ -1,6 +1,9 @@
 # Dev load balancer. Replace this host after destroy-env and a new deploy.
 # The number in the name changes every time the environment is recreated.
+# The API selects the tenant from the Host header, not from the load balancer name.
 @host = http://app-plat-dev-1138993883.us-west-1.elb.amazonaws.com/waterflow
+@platformHost = dev.waterflowsys.com
+@tenantHost = newave.dev.waterflowsys.com
 @platformEmail = {{$dotenv AWS_OPERATOR_EMAIL}}
 @platformPassword = {{$dotenv AWS_OPERATOR_PASSWORD}}
 @tenantOperator = avenue-operator@example.com
@@ -16,11 +19,12 @@
 # That account is the platform admin and has no tenant.
 # Send these requests from top to bottom.
 # Each named request stores its response so the next request can use the token or user id.
-# createTenant returns 409 if New Avenue already exists. Send it once per database.
+# createTenant returns 409 if New Ave Mutual Water or slug newave already exists. Send it once per database.
 # The platform-admin requests at the bottom retire the seed. Skip them until you mean to do that.
 
 # @name platformLogin
 POST {{host}}/auth/login
+Host: {{platformHost}}
 Content-Type: application/json
 
 {
@@ -32,11 +36,13 @@ Content-Type: application/json
 
 # @name createTenant
 POST {{host}}/tenants
+Host: {{platformHost}}
 Authorization: Bearer {{platformLogin.response.body.$.token}}
 Content-Type: application/json
 
 {
-  "name": "New Avenue",
+  "name": "New Ave Mutual Water",
+  "slug": "newave",
   "operatorUserName": "{{tenantOperator}}",
   "operatorPassword": "{{tenantOperatorPassword}}"
 }
@@ -45,23 +51,25 @@ Content-Type: application/json
 
 # @name login
 POST {{host}}/auth/login
+Host: {{tenantHost}}
 Content-Type: application/json
 
 {
   "email": "{{tenantOperator}}",
-  "password": "{{tenantOperatorPassword}}",
-  "tenantName": "{{createTenant.response.body.$.name}}"
+  "password": "{{tenantOperatorPassword}}"
 }
 
 ###
 
 GET {{host}}/auth/me
+Host: {{tenantHost}}
 Authorization: Bearer {{login.response.body.$.token}}
 
 ###
 
 # @name createUser
 POST {{host}}/auth/users
+Host: {{tenantHost}}
 Authorization: Bearer {{login.response.body.$.token}}
 Content-Type: application/json
 
@@ -74,6 +82,7 @@ Content-Type: application/json
 ###
 
 POST {{host}}/auth/users/{{createUser.response.body.$.id}}/password
+Host: {{tenantHost}}
 Authorization: Bearer {{login.response.body.$.token}}
 Content-Type: application/json
 
@@ -85,17 +94,18 @@ Content-Type: application/json
 
 # @name userLogin
 POST {{host}}/auth/login
+Host: {{tenantHost}}
 Content-Type: application/json
 
 {
   "email": "{{createUser.response.body.$.email}}",
-  "password": "{{resetUserPassword}}",
-  "tenantName": "{{createTenant.response.body.$.name}}"
+  "password": "{{resetUserPassword}}"
 }
 
 ###
 
 POST {{host}}/auth/change-password
+Host: {{tenantHost}}
 Authorization: Bearer {{userLogin.response.body.$.token}}
 Content-Type: application/json
 
@@ -107,6 +117,7 @@ Content-Type: application/json
 ###
 
 POST {{host}}/auth/forgot-password
+Host: {{tenantHost}}
 Content-Type: application/json
 
 {
@@ -120,6 +131,7 @@ Content-Type: application/json
 @resetToken = paste-reset-token
 
 POST {{host}}/auth/reset-password
+Host: {{tenantHost}}
 Content-Type: application/json
 
 {
@@ -135,6 +147,7 @@ Content-Type: application/json
 
 # @name createPlatformAdmin
 POST {{host}}/platform-admins
+Host: {{platformHost}}
 Authorization: Bearer {{platformLogin.response.body.$.token}}
 Content-Type: application/json
 
@@ -147,11 +160,13 @@ Content-Type: application/json
 
 # @name platformMe
 GET {{host}}/auth/me
+Host: {{platformHost}}
 Authorization: Bearer {{platformLogin.response.body.$.token}}
 
 ###
 
 DELETE {{host}}/platform-admins/{{platformMe.response.body.$.userId}}
+Host: {{platformHost}}
 Authorization: Bearer {{platformLogin.response.body.$.token}}
 
 ###

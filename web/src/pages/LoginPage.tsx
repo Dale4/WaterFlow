@@ -1,29 +1,56 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { Navigate, useNavigate } from 'react-router'
-import { ApiError } from '../api/client.ts'
+import { ApiError, apiFetch } from '../api/client.ts'
 import { useAuth } from '../auth/auth-context.ts'
+import { readHost } from '../host.ts'
 
 const errorText: Record<string, string> = {
-  invalid_credentials: 'invalid_credentials. The email, password, or tenant did not match.',
+  invalid_credentials: 'invalid_credentials. The email or password did not match.',
   locked_out: 'locked_out. This account is locked. Try again later.',
-  tenant_required: 'tenant_required. This account belongs to more than one water system. Enter a tenant name.',
 }
 
 export function LoginPage() {
   const { status, login } = useAuth()
   const navigate = useNavigate()
+  const host = readHost()
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
-  const [tenantName, setTenantName] = useState('')
+  const [tenantName, setTenantName] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [pending, setPending] = useState(false)
+
+  useEffect(() => {
+    if (host.kind !== 'tenant') {
+      return
+    }
+
+    let active = true
+    void (async () => {
+      try {
+        const response = await apiFetch('/tenant')
+        if (!response.ok) {
+          return
+        }
+        const body = (await response.json()) as { name?: string }
+        if (active && body.name) {
+          setTenantName(body.name)
+        }
+      } catch {
+        // The login form still works if the tenant name cannot be loaded.
+      }
+    })()
+
+    return () => {
+      active = false
+    }
+  }, [host.kind])
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     setPending(true)
     setError(null)
     try {
-      await login(email.trim(), password, tenantName.trim())
+      await login(email.trim(), password)
       navigate('/')
     } catch (caught) {
       if (caught instanceof ApiError) {
@@ -43,7 +70,13 @@ export function LoginPage() {
   return (
     <main className="panel">
       <h1>WaterFlow</h1>
-      <p className="lede">Sign in to continue.</p>
+      <p className="lede">
+        {host.kind === 'platform'
+          ? 'Sign in to the platform.'
+          : tenantName
+            ? `Sign in to ${tenantName}.`
+            : 'Sign in to continue.'}
+      </p>
       <form onSubmit={onSubmit}>
         <label>
           Email
@@ -67,20 +100,6 @@ export function LoginPage() {
             onChange={(event) => setPassword(event.target.value)}
           />
         </label>
-        <label>
-          Tenant name
-          <input
-            type="text"
-            name="tenantName"
-            autoComplete="organization"
-            value={tenantName}
-            onChange={(event) => setTenantName(event.target.value)}
-          />
-        </label>
-        <p className="hint">
-          Leave the tenant name blank for a platform admin, or for an account with one membership. Enter it when
-          signing in as a member of a specific water system.
-        </p>
         {error ? (
           <p className="error" role="alert">
             {error}

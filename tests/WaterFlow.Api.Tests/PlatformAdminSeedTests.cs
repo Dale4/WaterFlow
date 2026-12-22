@@ -26,7 +26,7 @@ public class PlatformAdminSeedTests
         await using (var first = new SeedApiFactory(connection))
         {
             var client = first.CreateClient();
-            var seedLogin = await client.PostAsJsonAsync("/auth/login", new LoginRequest(SeedEmail, Password, null));
+            var seedLogin = await TestLogin.PlatformAsync(client, SeedEmail, Password);
             Assert.Equal(HttpStatusCode.OK, seedLogin.StatusCode);
             var seed = await seedLogin.Content.ReadFromJsonAsync<LoginResponse>();
             Assert.NotNull(seed);
@@ -50,10 +50,10 @@ public class PlatformAdminSeedTests
         await using (var second = new SeedApiFactory(connection))
         {
             var client = second.CreateClient();
-            var seedAgain = await client.PostAsJsonAsync("/auth/login", new LoginRequest(SeedEmail, Password, null));
+            var seedAgain = await TestLogin.PlatformAsync(client, SeedEmail, Password);
             Assert.Equal(HttpStatusCode.Unauthorized, seedAgain.StatusCode);
 
-            var replacement = await client.PostAsJsonAsync("/auth/login", new LoginRequest(replacementEmail, Password, null));
+            var replacement = await TestLogin.PlatformAsync(client, replacementEmail, Password);
             Assert.Equal(HttpStatusCode.OK, replacement.StatusCode);
             var replacementBody = await replacement.Content.ReadFromJsonAsync<LoginResponse>();
             Assert.NotNull(replacementBody);
@@ -81,7 +81,7 @@ public class PlatformAdminSeedTests
         }
 
         await using var third = new SeedApiFactory(connection);
-        var restored = await third.CreateClient().PostAsJsonAsync("/auth/login", new LoginRequest(SeedEmail, Password, null));
+        var restored = await TestLogin.PlatformAsync(third.CreateClient(), SeedEmail, Password);
         Assert.Equal(HttpStatusCode.OK, restored.StatusCode);
     }
 
