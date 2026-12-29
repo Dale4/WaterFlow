@@ -2,6 +2,7 @@ using WaterFlow.Api;
 using WaterFlow.Api.Auth;
 using WaterFlow.Api.Data;
 using WaterFlow.Api.Directory;
+using WaterFlow.Api.Documents;
 using WaterFlow.Api.Import;
 using Microsoft.AspNetCore.HttpOverrides;
 
@@ -52,6 +53,7 @@ app.MapServiceLocationEndpoints();
 app.MapMeterEndpoints();
 app.MapServiceChangeEndpoints();
 app.MapReadingEndpoints();
+app.MapDocumentEndpoints();
 
 await DatabaseStartup.ApplyAsync(app);
 

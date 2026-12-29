@@ -1,5 +1,9 @@
 const apiBaseUrl = (import.meta.env.VITE_API_BASE_URL || '/api').replace(/\/$/, '')
 
+export function apiUrl(path: string) {
+  return `${apiBaseUrl}${path}`
+}
+
 export type LoginResponse = {
   token: string
   expiresAt: string

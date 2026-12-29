@@ -636,6 +636,63 @@ form.reading-entry.large .dial-input {
   flex: 1;
 }
 
+.public-page p,
+.public-page li {
+  max-width: 46rem;
+}
+
+.public-page h2 {
+  margin-top: 1.5rem;
+}
+
+.document-tabs {
+  flex-wrap: wrap;
+}
+
+.document-year {
+  margin-top: 1.25rem;
+}
+
+.document-year h3 {
+  margin: 0 0 0.5rem;
+  font-size: 1.05rem;
+}
+
+.document-list,
+.contact-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.65rem;
+}
+
+.document-list li,
+.contact-list li {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  align-items: start;
+  background: #fff;
+  border: 1px solid #d5ded8;
+  border-radius: 8px;
+  padding: 0.85rem 1rem;
+}
+
+.document-list p,
+.contact-list li {
+  margin: 0;
+}
+
+.contact-list li {
+  display: grid;
+  gap: 0.2rem;
+}
+
+.document-list .danger {
+  flex: none;
+}
+
 @media (max-width: 40rem) {
   form.record {
     grid-template-columns: 1fr;

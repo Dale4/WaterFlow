@@ -3,6 +3,7 @@ import { NavLink, useNavigate } from 'react-router'
 import { useAuth } from '../auth/auth-context.ts'
 import { canWrite } from '../auth/roles.ts'
 import { readHost } from '../host.ts'
+import { useTenant } from '../pages/useTenant.ts'
 
 export function TopBar() {
   const { status, session, profile, logout } = useAuth()
@@ -10,6 +11,7 @@ export function TopBar() {
   const [open, setOpen] = useState(false)
   const menuRef = useRef<HTMLDivElement>(null)
   const host = readHost()
+  const tenant = useTenant()
   const isAdmin = host.kind === 'platform' && profile?.platformRole === 'PlatformAdmin'
   const onTenant = host.kind === 'tenant'
   const canImport = onTenant && canWrite(profile?.role)
@@ -38,12 +40,16 @@ export function TopBar() {
   return (
     <header className="topbar">
       <NavLink to="/" className="brand" end>
-        WaterFlow
+        {onTenant ? tenant?.name || 'WaterFlow' : 'WaterFlow'}
       </NavLink>
       <nav className="topnav" aria-label="Primary">
         <NavLink to="/" end>
           Home
         </NavLink>
+        {onTenant ? <NavLink to="/about">About Us</NavLink> : null}
+        {onTenant ? <NavLink to="/services">Services</NavLink> : null}
+        {onTenant ? <NavLink to="/documents">Documents</NavLink> : null}
+        {onTenant ? <NavLink to="/contact">Contact Us</NavLink> : null}
         {onTenant && profile?.tenantId ? <NavLink to="/accounts">Accounts</NavLink> : null}
         {onTenant && profile?.tenantId ? <NavLink to="/locations">Locations</NavLink> : null}
         {onTenant && profile?.tenantId ? <NavLink to="/meters">Meters</NavLink> : null}
