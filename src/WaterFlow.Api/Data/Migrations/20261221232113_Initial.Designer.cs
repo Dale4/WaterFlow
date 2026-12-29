@@ -701,6 +701,60 @@ namespace WaterFlow.Api.Data.Migrations
                     b.ToTable("ServiceLocations");
                 });
 
+            modelBuilder.Entity("WaterFlow.Api.Data.SiteDocument", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<string>("Category")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
+                    b.Property<byte[]>("Content")
+                        .IsRequired()
+                        .HasColumnType("bytea");
+
+                    b.Property<string>("ContentType")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateOnly>("DocumentDate")
+                        .HasColumnType("date");
+
+                    b.Property<string>("FileName")
+                        .IsRequired()
+                        .HasMaxLength(260)
+                        .HasColumnType("character varying(260)");
+
+                    b.Property<long>("SizeBytes")
+                        .HasColumnType("bigint");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId", "Category", "DocumentDate");
+
+                    b.ToTable("SiteDocuments");
+                });
+
             modelBuilder.Entity("WaterFlow.Api.Data.Tenant", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1021,6 +1075,17 @@ namespace WaterFlow.Api.Data.Migrations
                 });
 
             modelBuilder.Entity("WaterFlow.Api.Data.ServiceLocation", b =>
+                {
+                    b.HasOne("WaterFlow.Api.Data.Tenant", "Tenant")
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Tenant");
+                });
+
+            modelBuilder.Entity("WaterFlow.Api.Data.SiteDocument", b =>
                 {
                     b.HasOne("WaterFlow.Api.Data.Tenant", "Tenant")
                         .WithMany()
