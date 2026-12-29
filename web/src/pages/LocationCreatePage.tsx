@@ -7,6 +7,7 @@ import {
   type ServiceLocationInput,
 } from '../api/directory.ts'
 import { useAuth } from '../auth/auth-context.ts'
+import { opsPaths } from '../ops/paths.ts'
 import { Field } from './Field.tsx'
 
 type LocationForm = {
@@ -69,7 +70,7 @@ export function LocationCreatePage() {
     setError(null)
     try {
       const saved = await createServiceLocation(token, toInput(form))
-      navigate(`/locations/${saved.id}`)
+      navigate(opsPaths.location(saved.id))
     } catch (caught) {
       setError(directoryErrorMessage(caught, 'This service location was not saved.'))
     } finally {
@@ -79,7 +80,7 @@ export function LocationCreatePage() {
 
   return (
     <section className="page">
-      <Link className="back" to="/locations">
+      <Link className="back" to={opsPaths.locations}>
         Service locations
       </Link>
       <h1>New service location</h1>

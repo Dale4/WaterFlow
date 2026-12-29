@@ -1,0 +1,527 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WaterFlow UI mockup: public site and operations console</title>
+<style>
+  :root { --bg:#ffffff; --subtle:#f5f6f8; --text:#1d2129; --muted:#5b6270; --faint:#8a909c; --line:#d9dce2; --line2:#e8eaee;
+          --blue:#2563eb; --bluebg:#eaf1fe; --teal:#0f8b8d; --green:#1a7f37; --amber:#9a6700; --red:#c62828; --ink:#1d2129; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; color:var(--text); background:#eef0f3; font-size:14px; }
+  .page { max-width: 1280px; margin: 0 auto; padding: 20px 16px 40px; }
+  h1.pt { font-size: 24px; margin: 0 0 6px; }
+  .lead { color: var(--muted); margin: 0 0 14px; }
+  .switch { display:inline-flex; background:#e3e6ea; border-radius: 9px; padding: 3px; margin-bottom: 12px; }
+  .switch button { border:none; background:transparent; padding: 6px 14px; border-radius: 7px; cursor:pointer; font-size: 13px; color: var(--muted); }
+  .switch button.on { background:#fff; color: var(--text); font-weight: 600; box-shadow: 0 1px 2px rgba(0,0,0,.12); }
+  .note { font-size: 12px; color: var(--faint); margin: 0 0 12px; }
+  button { font-family: inherit; }
+  .btn { font-size: 13px; padding: 6px 12px; border-radius: 8px; cursor: pointer; border: 1px solid var(--line); background: transparent; color: var(--text); white-space: nowrap; }
+  .btn.primary { background: var(--blue); border-color: var(--blue); color: #fff; }
+  .btn.dark { background: var(--ink); border-color: var(--ink); color: #fff; }
+  .btn.danger { background: var(--red); border-color: var(--red); color: #fff; }
+  .link { border:none; background:none; color: var(--blue); text-decoration: underline; cursor: pointer; font-size: 13px; padding: 2px 0; }
+  .link.teal { color: var(--teal); }
+  .link.red { color: var(--red); }
+  .tag { display:inline-block; font-size: 11px; line-height: 16px; padding: 1px 7px; border-radius: 999px; border: 1px solid var(--line); color: var(--muted); white-space: nowrap; }
+  .tag.good { color: var(--green); } .tag.warn { color: var(--amber); } .tag.bad { color: var(--red); } .tag.accent { color: var(--blue); } .tag.teal { color: var(--teal); }
+  .frame { border: 1px solid var(--line); border-radius: 14px; overflow: hidden; background: var(--bg); }
+  .frame.ops { border-color: #9aa1ad; }
+  .strip { display:flex; justify-content: space-between; align-items:center; padding: 6px 16px; background: var(--subtle); border-bottom: 1px solid var(--line2); font-size: 12px; color: var(--muted); }
+  .pubhead { display:flex; justify-content: space-between; align-items:center; gap: 8px; padding: 6px 12px 0 16px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+  .brand { display:flex; align-items:center; gap: 8px; border:none; background:none; cursor:pointer; padding: 8px 0; font-size: 15px; font-weight: 600; color: var(--text); }
+  .dot { width: 26px; height: 26px; border-radius: 999px; background: var(--blue); display:inline-block; }
+  .pubnav { display:flex; flex-wrap: wrap; }
+  .pubnav button { font-size: 14px; padding: 8px 12px; border:none; border-bottom: 2px solid transparent; background:none; color: var(--text); cursor: pointer; }
+  .pubnav button.on { border-bottom-color: var(--blue); color: var(--blue); font-weight: 600; }
+  .content { padding: 22px 20px; min-height: 420px; }
+  .pubfoot { display:flex; justify-content: space-between; align-items:center; gap: 8px; padding: 10px 16px; border-top: 1px solid var(--line); background: var(--subtle); font-size: 12px; color: var(--muted); flex-wrap: wrap; }
+  .pubfoot .staff { border:none; background:none; color: var(--faint); font-size: 12px; cursor: pointer; text-decoration: underline; }
+  .pubfoot .u { text-decoration: underline; cursor: pointer; }
+  h2.s { font-size: 24px; margin: 0; } h3.s { font-size: 16px; margin: 0 0 8px; }
+  p.m { font-size: 14px; line-height: 21px; color: var(--muted); margin: 0; }
+  .stack { display:flex; flex-direction: column; gap: 16px; }
+  .hero { border-radius: 12px; padding: 26px 24px; background: var(--bluebg); border: 1px solid var(--line2); }
+  .eyebrow { font-size: 12px; color: var(--blue); font-weight: 600; letter-spacing: .4px; text-transform: uppercase; }
+  .grid3 { display:grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
+  .gridc { display:grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 12px; }
+  .panel { border: 1px solid var(--line); border-radius: 10px; background: var(--bg); overflow: hidden; }
+  .panel .ph { display:flex; justify-content: space-between; align-items:center; gap: 8px; padding: 9px 14px; border-bottom: 1px solid var(--line2); background: var(--subtle); font-size: 13px; font-weight: 600; }
+  .panel .pb { padding: 14px; }
+  .row { display:flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .pill { border-radius: 999px; }
+  .field { font-size: 13px; padding: 7px 10px; border-radius: 8px; border: 1px solid var(--line); background: #fff; color: var(--text); font-family: inherit; }
+  .docs { display:flex; gap: 16px; align-items: flex-start; flex-wrap: wrap; }
+  .cats { flex: 0 0 220px; min-width: 200px; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+  .cats button { width: 100%; display:flex; justify-content: space-between; gap: 8px; padding: 9px 12px; border:none; border-left: 3px solid transparent; border-bottom: 1px solid var(--line2); background: #fff; font-size: 13px; cursor: pointer; text-align: left; color: var(--text); }
+  .cats button.on { border-left-color: var(--blue); background: var(--bluebg); font-weight: 600; }
+  .cats .cnt { color: var(--faint); }
+  .doclist { border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+  .docrow { display:flex; align-items:center; gap: 10px; padding: 9px 12px; border-bottom: 1px solid var(--line2); flex-wrap: wrap; }
+  .docrow:last-child { border-bottom: none; }
+  .docrow .grow { flex: 1 1 240px; min-width: 0; }
+  .docrow .t { font-size: 13px; font-weight: 500; } .docrow .d { font-size: 12px; color: var(--muted); }
+  .docrow .sz { font-size: 12px; color: var(--faint); min-width: 52px; }
+  .yr { border: 1px solid var(--line); border-radius: 10px; overflow: hidden; margin-bottom: 8px; }
+  .yr > button { width: 100%; display:flex; justify-content: space-between; padding: 9px 12px; border:none; background: var(--subtle); cursor: pointer; font-size: 14px; font-weight: 600; color: var(--text); }
+  .yr .docrow { border-top: 1px solid var(--line2); border-bottom: none; }
+  .catcard { text-align: left; border: 1px solid var(--line); border-top: 3px solid var(--blue); border-radius: 10px; padding: 12px 14px; background: #fff; cursor: pointer; }
+  .empty { padding: 16px; border: 1px dashed var(--line); border-radius: 10px; color: var(--muted); }
+  .preview { border: 1px solid var(--blue); border-radius: 10px; overflow: hidden; }
+  .preview .ph { display:flex; justify-content: space-between; align-items:center; gap: 8px; padding: 9px 14px; border-bottom: 1px solid var(--line2); background: var(--subtle); flex-wrap: wrap; }
+  .preview .stage { padding: 16px; display:flex; flex-direction: column; align-items: center; gap: 10px; background: var(--subtle); }
+  .sheet { width: 100%; max-width: 420px; height: 420px; background: #fff; border: 1px solid var(--line); border-radius: 4px; padding: 22px; display:flex; flex-direction: column; gap: 8px; }
+  .ln { height: 7px; background: #e3e6ea; border-radius: 3px; }
+  .login { display:flex; justify-content: center; padding: 20px 0; }
+  .login .card { width: 100%; max-width: 380px; border: 1px solid #9aa1ad; border-radius: 12px; overflow: hidden; }
+  .login .lh { padding: 12px 18px; background: var(--ink); color: #fff; display:flex; justify-content: space-between; align-items: center; font-size: 14px; }
+  .login .lb { padding: 18px; display:flex; flex-direction: column; gap: 10px; }
+  .drawn { margin-top: 4px; color: var(--faint); }
+  .lbl { font-size: 12px; color: var(--muted); }
+  /* console */
+  .opsbar { display:flex; justify-content: space-between; align-items:center; gap: 8px; padding: 9px 16px; background: var(--ink); color: #fff; flex-wrap: wrap; }
+  .opsbar .so { border: 1px solid #fff; background: transparent; color: #fff; border-radius: 8px; padding: 3px 10px; font-size: 12px; cursor: pointer; }
+  .opsbody { display:flex; align-items: stretch; flex-wrap: wrap; }
+  .side { flex: 0 0 210px; min-width: 190px; background: var(--subtle); border-right: 1px solid var(--line); padding: 12px 8px; display:flex; flex-direction: column; gap: 10px; }
+  .side .g { font-size: 11px; text-transform: uppercase; letter-spacing: .6px; color: var(--faint); padding: 0 10px 4px; }
+  .side button { width: 100%; text-align: left; padding: 7px 10px; border-radius: 8px; border:none; border-left: 3px solid transparent; background: transparent; font-size: 13px; cursor: pointer; display:flex; justify-content: space-between; gap: 6px; color: var(--text); }
+  .side button.on { border-left-color: var(--teal); background: #fff; font-weight: 600; }
+  .side .v { font-size: 11px; color: var(--faint); }
+  .side .who { margin-top: auto; padding: 8px 10px; font-size: 11px; color: var(--faint); }
+  .main { flex: 1 1 420px; min-width: 0; padding: 18px 18px 22px; min-height: 460px; }
+  .shead { display:flex; justify-content: space-between; align-items: flex-end; gap: 10px; flex-wrap: wrap; }
+  .shead h2 { font-size: 20px; margin: 0; } .small { font-size: 12px; color: var(--muted); }
+  .tiles { display:flex; gap: 10px; flex-wrap: wrap; }
+  .tile { flex: 1 1 160px; min-width: 150px; border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; }
+  .tile .l { font-size: 12px; color: var(--muted); } .tile .v { font-size: 24px; font-weight: 600; margin-top: 2px; } .tile .x { font-size: 12px; color: var(--faint); margin-top: 2px; }
+  .good { color: var(--green); } .warn { color: var(--amber); } .bad { color: var(--red); }
+  .tw { overflow-x: auto; border: 1px solid var(--line); border-radius: 10px; }
+  table { width: 100%; border-collapse: collapse; }
+  th, td { padding: 7px 10px; border-bottom: 1px solid var(--line2); font-size: 13px; text-align: left; vertical-align: top; }
+  th { font-weight: 600; font-size: 12px; color: var(--muted); background: var(--subtle); white-space: nowrap; }
+  tr:last-child td { border-bottom: none; }
+  td.r, th.r { text-align: right; }
+  .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+  .tabs { display:flex; flex-wrap: wrap; gap: 4px; border-bottom: 1px solid var(--line); }
+  .tabs button { font-size: 13px; padding: 7px 12px; border:none; border-bottom: 2px solid transparent; background:none; color: var(--muted); cursor: pointer; margin-bottom: -1px; }
+  .tabs button.on { border-bottom-color: var(--teal); color: var(--text); font-weight: 600; }
+  .bars { display:flex; align-items: flex-end; gap: 10px; height: 110px; }
+  .bars .b { flex: 1; display:flex; flex-direction: column; align-items: center; gap: 4px; font-size: 11px; color: var(--muted); }
+  .bars .col { width: 100%; background: #b9c6dc; border-radius: 4px; } .bars .col.now { background: var(--teal); }
+  .attn div.item { display:flex; justify-content: space-between; gap: 8px; font-size: 13px; padding: 3px 0; }
+  .ipad { width: 100%; max-width: 760px; border: 2px solid #9aa1ad; border-radius: 22px; overflow: hidden; background: #fff; }
+  .ipad .ih { padding: 10px 14px; background: var(--ink); color: #fff; display:flex; justify-content: space-between; font-size: 12px; }
+  .ipad .ib { display:flex; flex-wrap: wrap; }
+  .ipad .stops { flex: 0 0 240px; border-right: 1px solid var(--line2); padding: 12px; display:flex; flex-direction: column; gap: 4px; }
+  .ipad .stops button { display:flex; justify-content: space-between; gap: 8px; padding: 8px; border: 1px solid var(--line2); border-radius: 8px; background: transparent; cursor: pointer; font-size: 13px; text-align: left; }
+  .ipad .stops button.on { border-color: var(--teal); }
+  .ipad .stop { flex: 1 1 300px; padding: 14px; display:flex; flex-direction: column; gap: 10px; }
+  .prog { height: 6px; background: #e3e6ea; border-radius: 3px; } .prog div { width: 76%; height: 6px; background: var(--teal); border-radius: 3px; }
+  .mini { flex: 1; padding: 8px; border-radius: 8px; background: var(--subtle); }
+  .bigin { width: 100%; font-size: 22px; padding: 10px 12px; margin-top: 4px; }
+  .drop { padding: 18px; border: 1px dashed #9aa1ad; border-radius: 10px; text-align: center; font-size: 12px; color: var(--muted); }
+  .confirm { border: 1px solid var(--red); border-radius: 10px; padding: 14px; }
+  .blocked { padding: 20px; border: 1px dashed var(--line); border-radius: 10px; }
+  .designnotes { margin-top: 28px; background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 16px 20px; }
+  .designnotes h2 { font-size: 18px; margin: 0 0 8px; } .designnotes li { margin: 4px 0; color: var(--muted); }
+  @media (max-width: 700px) { .side { flex-basis: 100%; border-right: none; border-bottom: 1px solid var(--line); } .ipad .stops { flex-basis: 100%; border-right: none; border-bottom: 1px solid var(--line2); } }
+</style>
+</head>
+<body>
+<div class="page">
+  <h1 class="pt">WaterFlow: public site and operations console (mockup)</h1>
+  <p class="lead">Clickable reference copy of the approved mockup. Use the switch to move between the two areas, and click the menus, categories, years, and rows. The switch and the "View as" selector exist only in this mockup. All figures, names, and contact details are example data.</p>
+  <div class="switch" role="tablist">
+    <button id="sw-public" onclick="setArea('public')">Public site</button>
+    <button id="sw-ops" onclick="setArea('ops')">Operations console</button>
+  </div>
+  <div id="app"></div>
+
+  <div class="designnotes">
+    <h2>Design notes</h2>
+    <ul>
+      <li>Public site: top menu of Home, About Us, Services, Documents, and Contact Us. "Use water wisely" is in Resources on About Us; board emails and the emergency phone are on Contact Us.</li>
+      <li>Documents: category list with counts, year groups newest first with the newest year open, search across all categories, year filter, and inline preview.</li>
+      <li>Operations console: dark top bar and sidebar grouped as Overview, Operations, and Administration. Staff reach it through the discreet Staff Login link in the public footer; Sign out returns to the public Home page.</li>
+      <li>Roles: Admin, Board, Meter Reader, Billing. Permissions must be enforced server-side.</li>
+      <li>Meter readers enter readings on an iPad with no internet connection, so the route walk is laid out for the iPad (route list beside the current stop) and shows the pending-sync count.</li>
+    </ul>
+  </div>
+</div>
+<script>
+(function () {
+  "use strict";
+  var CATS = [
+    { id: "minutes", name: "Board Meeting Minutes", count: 60, byYear: true, blurb: "December 2013 through November 2024, grouped by year." },
+    { id: "agendas", name: "Board Meeting Agendas", count: 12, byYear: true, blurb: "One from 2017, the rest from 2022 and 2023." },
+    { id: "annual", name: "Annual Shareholders' Meeting", count: 10, byYear: true, blurb: "2021 reports, and the 2024 presentation and notices." },
+    { id: "quality", name: "Water Quality", count: 9, byYear: true, blurb: "Consumer Confidence Reports and lab reports." },
+    { id: "projects", name: "Special Projects", count: 2, byYear: false, blurb: "Manganese Issue and Well 3 Rehabilitation." },
+    { id: "bylaws", name: "Bylaws & Company Info", count: 2, byYear: false, blurb: "ByLaws and the company map." },
+    { id: "notices", name: "Notices", count: 1, byYear: false, blurb: "President's Message about raising rates." }
+  ];
+  var DOCS = [
+    { id: "m2411", cat: "minutes", title: "November 2024 Board Meeting Minutes", year: 2024, date: "Nov 2024", type: "PDF", size: "420 KB", pages: 4 },
+    { id: "m2410", cat: "minutes", title: "October 2024 Board Meeting Minutes", year: 2024, date: "Oct 2024", type: "PDF", size: "388 KB", pages: 3 },
+    { id: "m2409", cat: "minutes", title: "September 2024 Board Meeting Minutes", year: 2024, date: "Sep 2024", type: "PDF", size: "401 KB", pages: 4 },
+    { id: "m2312", cat: "minutes", title: "December 2023 Board Meeting Minutes", year: 2023, date: "Dec 2023", type: "PDF", size: "377 KB", pages: 3 },
+    { id: "m2306", cat: "minutes", title: "June 2023 Board Meeting Minutes", year: 2023, date: "Jun 2023", type: "PDF", size: "365 KB", pages: 3 },
+    { id: "m2211", cat: "minutes", title: "November 2022 Board Meeting Minutes", year: 2022, date: "Nov 2022", type: "PDF", size: "350 KB", pages: 3 },
+    { id: "m2104", cat: "minutes", title: "April 2021 Board Meeting Minutes", year: 2021, date: "Apr 2021", type: "PDF", size: "332 KB", pages: 3 },
+    { id: "m1708", cat: "minutes", title: "August 2017 Board Meeting Minutes", year: 2017, date: "Aug 2017", type: "PDF", size: "298 KB", pages: 2 },
+    { id: "m1312", cat: "minutes", title: "December 2013 Board Meeting Minutes", year: 2013, date: "Dec 2013", type: "PDF", size: "275 KB", pages: 2 },
+    { id: "a2311", cat: "agendas", title: "November 2023 Board Meeting Agenda", year: 2023, date: "Nov 2023", type: "PDF", size: "120 KB", pages: 1 },
+    { id: "a2305", cat: "agendas", title: "May 2023 Board Meeting Agenda", year: 2023, date: "May 2023", type: "PDF", size: "118 KB", pages: 1 },
+    { id: "a2209", cat: "agendas", title: "September 2022 Board Meeting Agenda", year: 2022, date: "Sep 2022", type: "PDF", size: "115 KB", pages: 1 },
+    { id: "a1703", cat: "agendas", title: "March 2017 Board Meeting Agenda", year: 2017, date: "Mar 2017", type: "PDF", size: "102 KB", pages: 1 },
+    { id: "s2401", cat: "annual", title: "2024 Annual Shareholders' Meeting Presentation", year: 2024, date: "2024", type: "PPTX", size: "4.8 MB" },
+    { id: "s2402", cat: "annual", title: "2024 Annual Shareholders' Meeting Notice", year: 2024, date: "2024", type: "PDF", size: "210 KB", pages: 1 },
+    { id: "s2101", cat: "annual", title: "2021 Annual Shareholders' Meeting Report", year: 2021, date: "2021", type: "PDF", size: "640 KB", pages: 6 },
+    { id: "q2401", cat: "quality", title: "2024 Consumer Confidence Report", year: 2024, date: "2024", type: "PDF", size: "1.1 MB", desc: "Annual drinking water quality report", pages: 6 },
+    { id: "q2202", cat: "quality", title: "February 2022 Water Quality Activities Presentation", year: 2022, date: "Feb 2022", type: "PPTX", size: "3.2 MB" },
+    { id: "q2112", cat: "quality", title: "December 2021 Bacteriological Report", year: 2021, date: "Dec 2021", type: "PDF", size: "180 KB", pages: 2 },
+    { id: "q2101", cat: "quality", title: "2021 Water Quality Presentation", year: 2021, date: "2021", type: "PPTX", size: "2.9 MB" },
+    { id: "q2001", cat: "quality", title: "2020 Consumer Confidence Report", year: 2020, date: "2020", type: "PDF", size: "980 KB", pages: 5 },
+    { id: "q1901", cat: "quality", title: "2019 Consumer Confidence Report", year: 2019, date: "2019", type: "PDF", size: "950 KB", pages: 5 },
+    { id: "q1801", cat: "quality", title: "2018 Consumer Confidence Report", year: 2018, date: "2018", type: "PDF", size: "930 KB", pages: 5 },
+    { id: "q1701", cat: "quality", title: "2017 Consumer Confidence Report", year: 2017, date: "2017", type: "PDF", size: "910 KB", pages: 5 },
+    { id: "q1601", cat: "quality", title: "2016 Consumer Confidence Report", year: 2016, date: "2016", type: "PDF", size: "890 KB", pages: 4 },
+    { id: "p01", cat: "projects", title: "Manganese Issue", year: 2022, date: "Undated", type: "PDF", size: "760 KB", pages: 3 },
+    { id: "p02", cat: "projects", title: "Well 3 Rehabilitation Service", year: 2023, date: "Undated", type: "PDF", size: "1.4 MB", pages: 5 },
+    { id: "b01", cat: "bylaws", title: "ByLaws", year: 0, date: "Evergreen", type: "PDF", size: "540 KB", pages: 12 },
+    { id: "b02", cat: "bylaws", title: "Company Map", year: 0, date: "Evergreen", type: "Image", size: "2.1 MB", pages: 1 },
+    { id: "n01", cat: "notices", title: "President's Message: Rate Increase", year: 2024, date: "2024", type: "Image", size: "2 pages", desc: "Two scanned pages, shown in sequence", pages: 2 }
+  ];
+  var METERS = [
+    { route: 1, acct: "EX-0001", name: "Example Customer A", addr: "Example address 1", prev2: 412300, prev1: 413180, source: "Manual", status: "Read" },
+    { route: 2, acct: "EX-0002", name: "Example Customer B", addr: "Example address 2", prev2: 208110, prev1: 208640, source: "LoRaWAN", status: "Read" },
+    { route: 3, acct: "EX-0003", name: "Example Customer C", addr: "Example address 3", prev2: 95500, prev1: 96120, source: "Manual", status: "Flagged" },
+    { route: 4, acct: "EX-0004", name: "Example Facility (well site)", addr: "Example facility 1", prev2: 1502000, prev1: 1530400, source: "LoRaWAN", status: "Read" },
+    { route: 5, acct: "EX-0005", name: "Example Customer D", addr: "Example address 5", prev2: 331900, prev1: 332450, source: "Manual", status: "No access" },
+    { route: 6, acct: "EX-0006", name: "Example Customer E", addr: "Example address 6", prev2: 77400, prev1: 77910, source: "LoRaWAN", status: "Unread" }
+  ];
+  var PUB_NAV = [["home", "Home"], ["about", "About Us"], ["services", "Services"], ["documents", "Documents"], ["contact", "Contact Us"]];
+  var OPS_NAV = [
+    ["dashboard", "Dashboard", "Overview"], ["meters", "Meters & Readings", "Operations"], ["customers", "Customers & Accounts", "Operations"],
+    ["billing", "Billing", "Operations"], ["gateways", "Gateways & Network", "Operations"], ["documents", "Documents", "Administration"],
+    ["audit", "Audit Log", "Administration"], ["settings", "Settings & Users", "Administration"]
+  ];
+  var ROLES = ["Admin", "Board", "Meter Reader", "Billing"];
+  var ACCESS = {
+    dashboard: { Admin: "full", Board: "view", "Meter Reader": "view", Billing: "view" },
+    meters: { Admin: "full", Board: "view", "Meter Reader": "full", Billing: "view" },
+    customers: { Admin: "full", Board: "view", "Meter Reader": "view", Billing: "full" },
+    billing: { Admin: "full", Board: "view", "Meter Reader": "none", Billing: "full" },
+    gateways: { Admin: "full", Board: "view", "Meter Reader": "view", Billing: "none" },
+    documents: { Admin: "full", Board: "view", "Meter Reader": "none", Billing: "none" },
+    audit: { Admin: "full", Board: "view", "Meter Reader": "none", Billing: "none" },
+    settings: { Admin: "full", Board: "none", "Meter Reader": "none", Billing: "none" }
+  };
+
+  var S = { area: "public", pub: "home", cat: "all", query: "", year: "all", openYears: {}, preview: null, page: 1,
+            ops: "dashboard", role: "Admin", meterTab: "list", billTab: "cycles", walkIdx: 2, walkValue: "", walkStatus: 0,
+            auditUser: "all", auditAction: "all", confirmDelete: null, showUpload: false };
+
+  function esc(s) { return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;"); }
+  function catName(id) { for (var i = 0; i < CATS.length; i++) if (CATS[i].id === id) return CATS[i].name; return ""; }
+  function findDoc(id) { for (var i = 0; i < DOCS.length; i++) if (DOCS[i].id === id) return DOCS[i]; return null; }
+  function fmt(n) { return n.toLocaleString("en-US"); }
+  function tag(text, tone) { return '<span class="tag ' + (tone || "") + '">' + esc(text) + '</span>'; }
+  function statusTag(s) { return tag(s, s === "Read" ? "good" : s === "Flagged" ? "warn" : s === "No access" ? "bad" : ""); }
+  function panel(title, body, action) { return '<div class="panel"><div class="ph"><span>' + esc(title) + '</span>' + (action || "") + '</div><div class="pb">' + body + '</div></div>'; }
+  function table(cols, rows, right) {
+    right = right || [];
+    var h = '<div class="tw"><table><thead><tr>' + cols.map(function (c, i) { return '<th class="' + (right[i] ? "r" : "") + '">' + esc(c) + '</th>'; }).join("") + '</tr></thead><tbody>';
+    rows.forEach(function (r) { h += '<tr>' + r.map(function (c, i) { return '<td class="' + (right[i] ? "r" : "") + '">' + c + '</td>'; }).join("") + '</tr>'; });
+    return h + '</tbody></table></div>';
+  }
+  function tile(label, value, detail, tone) { return '<div class="tile"><div class="l">' + esc(label) + '</div><div class="v ' + (tone || "") + '">' + esc(value) + '</div>' + (detail ? '<div class="x">' + esc(detail) + '</div>' : "") + '</div>'; }
+
+  // ---------- actions ----------
+  window.setArea = function (a) { S.area = a; if (a === "ops") S.ops = "dashboard"; render(); };
+  window.pubGo = function (s) { S.pub = s; S.preview = null; render(); };
+  window.openCategory = function (c) { S.cat = c; S.preview = null; S.query = ""; S.year = "all"; S.pub = "documents"; render(); };
+  window.openDoc = function (id) { var d = findDoc(id); if (!d) return; S.cat = d.cat; S.preview = id; S.page = 1; S.query = ""; S.pub = "documents"; render(); };
+  window.pickCat = function (c) { S.cat = c; S.query = ""; S.preview = null; render(); };
+  window.toggleYear = function (k, cur) { S.openYears[k] = !cur; render(); };
+  window.viewDoc = function (id) { S.preview = id; S.page = 1; render(); };
+  window.closePreview = function () { S.preview = null; render(); };
+  window.turnPage = function (n) { S.page = n; render(); };
+  window.signIn = function () { S.area = "ops"; S.ops = "dashboard"; render(); };
+  window.signOut = function () { S.area = "public"; S.pub = "home"; render(); };
+  window.opsGo = function (s) { S.ops = s; render(); };
+  window.setRole = function (r) { S.role = r; render(); };
+  window.setMeterTab = function (t) { S.meterTab = t; render(); };
+  window.setBillTab = function (t) { S.billTab = t; render(); };
+  window.pickStop = function (i) { S.walkIdx = i; S.walkValue = ""; render(); };
+  window.saveNext = function () { S.walkIdx = (S.walkIdx + 1) % METERS.length; S.walkValue = ""; render(); };
+  window.setWalkStatus = function (i) { S.walkStatus = i; render(); };
+  window.toggleUpload = function () { S.showUpload = !S.showUpload; S.confirmDelete = null; render(); };
+  window.askDelete = function (id) { S.confirmDelete = id; S.showUpload = false; render(); };
+  window.closeDelete = function () { S.confirmDelete = null; render(); };
+
+  // ---------- public ----------
+  function docRow(d, extra) {
+    return '<div class="docrow"><div class="grow"><div class="t">' + esc(d.title) + '</div><div class="d">' + esc(d.date) + (d.desc ? " · " + esc(d.desc) : "") + '</div></div>' +
+      tag(d.type) + '<span class="sz">' + esc(d.size) + '</span><button class="btn" onclick="viewDoc(\'' + d.id + '\')">View</button><button class="link">Download</button>' + (extra || "") + '</div>';
+  }
+  function previewHtml(d) {
+    var pages = d.pages || 1, p = Math.min(S.page, pages);
+    var lines = [92, 100, 96, 88, 100, 70, 0, 94, 100, 82].map(function (w) { return w === 0 ? '<div style="height:6px"></div>' : '<div class="ln" style="width:' + w + '%"></div>'; }).join("");
+    return '<div class="preview"><div class="ph"><div><div style="font-size:13px;font-weight:600">' + esc(d.title) + '</div><div class="small">' + esc(catName(d.cat)) + ' · ' + esc(d.date) + ' · ' + esc(d.type) + ' · ' + esc(d.size) + '</div></div>' +
+      '<div class="row"><button class="btn">Download</button><button class="btn" onclick="closePreview()">Close preview</button></div></div>' +
+      '<div class="stage"><div class="sheet"><div style="font-size:11px;color:var(--faint);text-transform:uppercase;letter-spacing:.6px">New Avenue Mutual Water Company</div>' +
+      '<div style="font-size:15px;font-weight:600">' + esc(d.title) + '</div><div class="small">Page ' + p + ' of ' + pages + ' · inline preview (example layout)</div>' + lines + '</div>' +
+      (pages > 1 ? '<div class="row"><button class="btn" ' + (p <= 1 ? "disabled" : "") + ' onclick="turnPage(' + (p - 1) + ')">Previous page</button><span class="small">' + p + ' / ' + pages + '</span><button class="btn" ' + (p >= pages ? "disabled" : "") + ' onclick="turnPage(' + (p + 1) + ')">Next page</button></div>' : "") +
+      '</div></div>';
+  }
+  function docsList() {
+    var q = S.query.trim().toLowerCase(), searching = q.length > 0;
+    var selected = null; CATS.forEach(function (c) { if (c.id === S.cat) selected = c; });
+    var matches = DOCS.filter(function (d) {
+      if (!searching && S.cat !== "all" && d.cat !== S.cat) return false;
+      if (S.year !== "all" && String(d.year) !== S.year) return false;
+      if (!searching) return true;
+      return (d.title + " " + (d.desc || "") + " " + d.year + " " + catName(d.cat)).toLowerCase().indexOf(q) >= 0;
+    });
+    if (S.cat === "all" && !searching) {
+      return '<div class="gridc">' + CATS.map(function (c) {
+        return '<button class="catcard" onclick="openCategory(\'' + c.id + '\')"><div style="font-size:14px;font-weight:600">' + esc(c.name) + '</div><div class="small" style="margin-top:4px">' + esc(c.blurb) + '</div><div style="font-size:12px;color:var(--blue);margin-top:8px">' + c.count + (c.count === 1 ? " document" : " documents") + ' →</div></button>';
+      }).join("") + '</div>';
+    }
+    if (matches.length === 0) return '<div class="empty">No documents match this search. Try a year, a category name, or a shorter word.</div>';
+    if (searching || !selected || !selected.byYear) {
+      return '<div class="doclist">' + (searching ? '<div style="padding:8px 12px;font-size:12px;color:var(--muted);background:var(--subtle)">' + matches.length + ' matching ' + (matches.length === 1 ? "document" : "documents") + ' across all categories</div>' : "") +
+        matches.map(function (d) { return docRow(d, searching ? tag(catName(d.cat)) : ""); }).join("") + '</div>';
+    }
+    var ys = []; matches.forEach(function (d) { if (ys.indexOf(d.year) < 0) ys.push(d.year); }); ys.sort(function (a, b) { return b - a; });
+    var h = ys.map(function (y, idx) {
+      var key = S.cat + ":" + y, open = S.openYears.hasOwnProperty(key) ? S.openYears[key] : idx === 0;
+      var list = matches.filter(function (d) { return d.year === y; });
+      return '<div class="yr"><button onclick="toggleYear(\'' + key + '\',' + open + ')"><span>' + (open ? "▾" : "▸") + ' ' + y + '</span><span class="small">' + list.length + ' shown</span></button>' +
+        (open ? list.map(function (d) { return docRow(d); }).join("") : "") + '</div>';
+    }).join("");
+    var inCat = DOCS.filter(function (d) { return d.cat === selected.id; }).length;
+    if (selected.count > inCat) h += '<div style="font-size:12px;color:var(--faint)">The real category holds ' + selected.count + ' files; this mockup lists a representative sample (example data).</div>';
+    return h;
+  }
+  function publicBody() {
+    var s = S.pub;
+    if (s === "home") {
+      return '<div class="stack"><div class="hero"><div class="eyebrow">New Avenue Mutual Water Company</div><h2 class="s" style="font-size:28px;margin-top:6px">Clean, reliable water for our shareholders</h2>' +
+        '<p class="m" style="margin-top:8px;max-width:620px">Meeting records, water quality reports, and company information in one place. No sign-in needed.</p>' +
+        '<div class="row" style="margin-top:14px"><button class="btn primary" onclick="openCategory(\'all\')">Browse documents</button><button class="btn" onclick="pubGo(\'contact\')">Contact the board</button></div></div>' +
+        '<div class="grid3">' +
+        panel("Latest notice", '<div style="font-weight:600">President\'s Message: Rate Increase</div><p class="m" style="font-size:13px;margin-top:4px">Moved off the home page scans into Documents › Notices, and featured here.</p><div style="margin-top:10px"><button class="link" onclick="openDoc(\'n01\')">Read the notice</button></div>', tag("Notice", "warn")) +
+        panel("Latest board minutes", '<div style="font-weight:600">November 2024 Board Meeting Minutes</div><p class="m" style="font-size:13px;margin-top:4px">60 sets of minutes from December 2013 onward, grouped by year.</p><div class="row" style="margin-top:10px;gap:12px"><button class="link" onclick="openDoc(\'m2411\')">View</button><button class="link" onclick="openCategory(\'minutes\')">All minutes</button></div>') +
+        panel("Water quality", '<div style="font-weight:600">2024 Consumer Confidence Report</div><p class="m" style="font-size:13px;margin-top:4px">Status label is example data; the board confirms the wording each year.</p><div class="row" style="margin-top:10px;gap:12px"><button class="link" onclick="openDoc(\'q2401\')">View report</button><button class="link" onclick="openCategory(\'quality\')">All reports</button></div>', tag("Meets standards", "good")) +
+        '</div><div><h3 class="s">Find a document</h3><div class="row">' + CATS.map(function (c) { return '<button class="btn pill" onclick="openCategory(\'' + c.id + '\')">' + esc(c.name) + ' (' + c.count + ')</button>'; }).join("") + '</div></div></div>';
+    }
+    if (s === "about") {
+      return '<div class="stack"><h2 class="s">About Us</h2><p class="m">New Avenue Mutual Water Company is a shareholder-owned mutual water company. This page describes the company, its board, and how the system works. Company details here are placeholders for the board\'s own text.</p><div class="grid3">' +
+        panel("The water system", '<p class="m" style="font-size:13px">115 meter locations: 108 homes and 7 facilities. Wells, storage tanks, and distribution lines are described in the company map.</p><div style="margin-top:10px"><button class="link" onclick="openDoc(\'b02\')">View company map</button></div>') +
+        panel("Governing documents", '<p class="m" style="font-size:13px">The ByLaws set out how the company is run and how shareholders vote.</p><div style="margin-top:10px"><button class="link" onclick="openDoc(\'b01\')">View ByLaws</button></div>') +
+        panel("Resources", '<p class="m" style="font-size:13px">The site\'s one outside link lives here instead of in the main menu.</p><div style="margin-top:10px;font-size:13px;color:var(--blue);text-decoration:underline">Use water wisely ↗</div>') +
+        '</div></div>';
+    }
+    if (s === "services") {
+      return '<div class="stack"><h2 class="s">Services</h2><p class="m">How to start, transfer, or stop service, how billing works, and what to do about a leak. Service descriptions are placeholders for the board\'s own text.</p><div class="grid3">' +
+        panel("Start or transfer service", '<p class="m" style="font-size:13px">Contact the board to open, transfer, or close an account when a property changes hands.</p>') +
+        panel("Billing and rates", '<p class="m" style="font-size:13px">How bills are calculated and when they are due. Rate changes are posted under Documents › Notices.</p><div style="margin-top:10px"><button class="link" onclick="openCategory(\'notices\')">See notices</button></div>') +
+        panel("Leaks and outages", '<p class="m" style="font-size:13px">Report a leak or loss of pressure. The emergency number is on Contact Us.</p><div style="margin-top:10px"><button class="link" onclick="pubGo(\'contact\')">Contact Us</button></div>') +
+        '</div></div>';
+    }
+    if (s === "documents") {
+      var q = S.query.trim(), searching = q.length > 0, selected = null;
+      CATS.forEach(function (c) { if (c.id === S.cat) selected = c; });
+      var total = CATS.reduce(function (a, c) { return a + c.count; }, 0);
+      var years = []; DOCS.forEach(function (d) { if (d.year > 0 && years.indexOf(d.year) < 0) years.push(d.year); }); years.sort(function (a, b) { return b - a; });
+      var pv = S.preview ? findDoc(S.preview) : null;
+      return '<div class="stack" style="gap:14px"><div style="display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap"><div><h2 class="s">Documents</h2><p class="m" style="font-size:13px;margin-top:4px">Board records, shareholder meetings, water quality, projects, company information, and notices.</p></div>' +
+        '<div class="row"><input id="docsearch" class="field" style="width:220px" placeholder="Search all documents" aria-label="Search documents" value="' + esc(S.query) + '"><select id="docyear" class="field" aria-label="Filter by year"><option value="all">All years</option>' + years.map(function (y) { return '<option value="' + y + '"' + (S.year === String(y) ? " selected" : "") + '>' + y + '</option>'; }).join("") + '</select></div></div>' +
+        '<div class="docs"><div class="cats">' + [{ id: "all", name: "All categories", count: total }].concat(CATS).map(function (c) {
+          var on = S.cat === c.id && !searching;
+          return '<button class="' + (on ? "on" : "") + '" onclick="pickCat(\'' + c.id + '\')"><span>' + esc(c.name) + '</span><span class="cnt">' + c.count + '</span></button>';
+        }).join("") + '</div>' +
+        '<div style="flex:1 1 380px;min-width:0;display:flex;flex-direction:column;gap:12px">' + (pv ? previewHtml(pv) : "") +
+        '<div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap"><h3 class="s" style="margin:0">' + (searching ? "Search results" : selected ? esc(selected.name) : "Choose a category") + '</h3>' +
+        (selected && !searching ? '<span class="small">' + (selected.byYear ? "Grouped by year, newest first" : "Newest first") + '</span>' : "") + '</div>' + docsList() + '</div></div></div>';
+    }
+    if (s === "contact") {
+      return '<div class="stack"><h2 class="s">Contact Us</h2><div class="grid3">' +
+        panel("Emergency", '<div style="font-size:15px;font-weight:600">[Emergency phone number]</div><p class="m" style="font-size:13px;margin-top:4px">For leaks, breaks, or loss of water. Placeholder; the real number comes from the board.</p>', tag("24 hours", "bad")) +
+        panel("Board of Directors", '<div style="display:flex;flex-direction:column;gap:4px;font-size:13px"><div>President · [board email]</div><div>Secretary · [board email]</div><div>Treasurer · [board email]</div></div><p class="m" style="font-size:12px;margin-top:8px">Board emails moved here from the old site.</p>') +
+        panel("Mailing address", '<p class="m" style="font-size:13px">[Company mailing address]</p>') + '</div></div>';
+    }
+    return '<div class="login"><div class="card"><div class="lh"><span style="font-weight:600">WaterFlow Operations</span><span style="font-size:12px;opacity:.8">Staff sign-in</span></div><div class="lb">' +
+      '<p class="m" style="font-size:13px">Sign in with your staff account for New Avenue Mutual Water Company. ASP.NET Core Identity issues the session token.</p>' +
+      '<div class="lbl">Email<div class="field drawn">staff@example.com</div></div><div class="lbl">Password<div class="field drawn">••••••••••</div></div>' +
+      '<button class="btn dark" style="padding:8px 12px" onclick="signIn()">Sign in (mockup)</button>' +
+      '<div style="font-size:12px;color:var(--faint)">Mockup only: the fields are drawings, not inputs, and nothing is collected.</div>' +
+      '<button class="link" style="text-align:left" onclick="pubGo(\'home\')">← Back to the public site</button></div></div></div>';
+  }
+  function publicSite() {
+    return '<div class="frame"><div class="strip"><span>newavenue.example · Public site · no sign-in</span>' + tag("Example data") + '</div>' +
+      '<div class="pubhead"><button class="brand" onclick="pubGo(\'home\')"><span class="dot"></span><span>New Avenue Mutual Water Company</span></button><div class="pubnav">' +
+      PUB_NAV.map(function (n) { return '<button class="' + (S.pub === n[0] ? "on" : "") + '" onclick="pubGo(\'' + n[0] + '\')">' + n[1] + '</button>'; }).join("") + '</div></div>' +
+      '<div class="content">' + publicBody() + '</div>' +
+      '<div class="pubfoot"><span>© New Avenue Mutual Water Company · <span class="u" onclick="pubGo(\'contact\')">Contact Us</span></span><button class="staff" onclick="pubGo(\'login\')">Staff Login</button></div></div>';
+  }
+
+  // ---------- console ----------
+  function header(title, sub, actions, readOnly) {
+    return '<div class="shead"><div><h2>' + esc(title) + '</h2><div class="small" style="margin-top:3px">' + esc(sub) + '</div></div><div class="row">' + (readOnly ? tag("View only for " + S.role) : "") + (actions || "") + '</div></div>';
+  }
+  function tabs(items, cur, fn) { return '<div class="tabs">' + items.map(function (it) { return '<button class="' + (it[0] === cur ? "on" : "") + '" onclick="' + fn + '(\'' + it[0] + '\')">' + esc(it[1]) + '</button>'; }).join("") + '</div>'; }
+
+  function opsBody() {
+    var access = ACCESS[S.ops][S.role], ro = access === "view", scr = S.ops;
+    if (access === "none") return '<div class="blocked"><div style="font-weight:600">Not available to the ' + esc(S.role) + ' role</div><div class="small" style="margin-top:4px">The sidebar hides sections a role cannot open, and the API rejects the request even if the address is typed directly.</div></div>';
+    if (scr === "dashboard") {
+      var days = [112, 114, 110, 115, 113, 109, 108], names = ["Tue", "Wed", "Thu", "Fri", "Sat", "Sun", "Mon"];
+      return '<div class="stack" style="gap:14px">' + header("Dashboard", "Today, December 28, 2026 · example data") +
+        '<div class="tiles">' + tile("Readings received today", "108 / 115", "96 LoRaWAN · 12 manual", "good") + tile("Meters not reporting", "7", "No uplink in 48 hours", "warn") + tile("Leak / high-usage alerts", "3", "2 open · 1 acknowledged", "bad") + tile("Gateways online", "2 / 3", "1 gateway offline", "warn") + '</div>' +
+        '<div class="grid3" style="grid-template-columns:repeat(auto-fit,minmax(280px,1fr))">' +
+        panel("Needs attention", '<div class="attn"><div class="item"><span>Example address 3 · usage 3.4× normal</span>' + tag("Possible leak", "warn") + '</div><div class="item"><span>Example address 6 · no reading since Dec 25</span>' + tag("Not reporting", "warn") + '</div><div class="item"><span>Gateway GW-3 (tank site) · backhaul down</span>' + tag("Offline", "bad") + '</div><div class="item"><span>Example address 5 · lid buried, no access</span>' + tag("Re-read") + '</div></div>', '<button class="link teal" onclick="opsGo(\'meters\')">Open meters</button>') +
+        panel("Billing snapshot", '<div class="attn"><div class="item"><span>December cycle</span><span>Open · closes Dec 31</span></div><div class="item"><span>November invoices paid</span><span>101 of 115</span></div><div class="item"><span>Past due over 30 days</span><span>4 accounts</span></div></div>', ACCESS.billing[S.role] !== "none" ? '<button class="link teal" onclick="opsGo(\'billing\')">Open billing</button>' : "") +
+        '</div>' + panel("Readings received per day, last 7 days (example data)", '<div class="bars">' + days.map(function (v, i) { return '<div class="b"><div>' + v + '</div><div class="col ' + (i === 6 ? "now" : "") + '" style="height:' + Math.round(v / 115 * 70) + 'px"></div><div style="color:var(--faint)">' + names[i] + '</div></div>'; }).join("") + '</div>') + '</div>';
+    }
+    if (scr === "meters") {
+      var h = '<div class="stack" style="gap:14px">' + header("Meters & Readings", "115 meter locations · December 2026 cycle · example data", ro ? "" : '<button class="btn" onclick="setMeterTab(\'import\')">Import readings</button><button class="btn dark" onclick="setMeterTab(\'walk\')">Start route walk</button>', ro) +
+        tabs([["list", "All readings"], ["walk", "Route walk"], ["import", "Import"]], S.meterTab, "setMeterTab");
+      if (S.meterTab === "list") {
+        h += '<div class="row"><input class="field" style="width:240px" placeholder="Search account, address, serial" aria-label="Search meters"><select class="field" aria-label="Source"><option>All sources</option><option>Manual</option><option>LoRaWAN</option><option>Import</option><option>Estimated</option></select><select class="field" aria-label="Status"><option>All statuses</option><option>Flagged</option><option>Unread</option></select></div>';
+        h += table(["Route", "Account", "Customer", "Address", "Oct read", "Nov read", "Dec read", "Dec usage", "Source", "Status"], METERS.map(function (m) {
+          var dec = m.status === "Read" ? m.prev1 + (m.prev1 - m.prev2) : m.status === "Flagged" ? m.prev1 + 2100 : null;
+          return [m.route, '<span class="mono">' + m.acct + '</span>', esc(m.name), esc(m.addr), fmt(m.prev2), fmt(m.prev1), dec === null ? "—" : fmt(dec), dec === null ? "—" : fmt(dec - m.prev1), tag(m.source, m.source === "LoRaWAN" ? "teal" : ""), statusTag(m.status)];
+        }), [0, 0, 0, 0, 1, 1, 1, 1, 0, 0]);
+        h += '<div class="small">The October and November columns show the previous two months, as Feature 001 asks. Usage is the difference between register values. Showing 6 of 115 rows (example data).</div>';
+      } else if (S.meterTab === "walk") {
+        var w = METERS[S.walkIdx], typed = Number(S.walkValue), usage = S.walkValue !== "" && !isNaN(typed) ? typed - w.prev1 : null, normal = w.prev1 - w.prev2;
+        var msg = "";
+        if (usage !== null) msg = '<div style="font-size:13px" class="' + (usage < 0 ? "bad" : usage > normal * 3 ? "warn" : "good") + '">Usage ' + fmt(usage) + (usage < 0 ? " · lower than last month, check the dial" : usage > normal * 3 ? " · far above normal, possible leak or misread" : " · within normal range") + '</div>';
+        h += '<div class="ipad"><div class="ih"><span>Route walk · Dec 2026 · iPad</span><span>Offline · 4 waiting to sync · <u>Sync</u></span></div><div class="ib">' +
+          '<div class="stops"><div class="small">Route order (example data)</div>' + METERS.map(function (m, i) { return '<button class="' + (i === S.walkIdx ? "on" : "") + '" onclick="pickStop(' + i + ')"><span>' + m.route + '. ' + esc(m.name) + '</span>' + statusTag(m.status) + '</button>'; }).join("") + '</div>' +
+          '<div class="stop"><div style="display:flex;justify-content:space-between" class="small"><span>87 of 115 read</span><span>Stop ' + w.route + ' of 115</span></div><div class="prog"><div></div></div>' +
+          '<div><div style="font-size:16px;font-weight:600">' + esc(w.name) + '</div><div class="small">' + esc(w.addr) + ' · ' + w.acct + '</div></div>' +
+          '<div class="row"><div class="mini"><div class="small">Oct</div><div>' + fmt(w.prev2) + '</div></div><div class="mini"><div class="small">Nov</div><div>' + fmt(w.prev1) + '</div></div><div class="mini"><div class="small">Normal use</div><div>' + fmt(normal) + '</div></div></div>' +
+          '<label class="lbl">This month\'s reading<input id="walkin" class="field bigin" inputmode="numeric" placeholder="Type the dial value" aria-label="This month\'s reading" value="' + esc(S.walkValue) + '"></label>' + msg +
+          '<div class="row">' + ["Actual", "No access", "Meter broken", "Estimated"].map(function (st, i) { return '<button class="btn ' + (i === S.walkStatus ? "dark" : "") + '" onclick="setWalkStatus(' + i + ')">' + st + '</button>'; }).join("") + '</div>' +
+          '<input class="field" style="width:100%" placeholder="Reader note (lid buried, dial fogged)" aria-label="Reader note">' +
+          '<div class="row"><button class="btn" style="flex:1;padding:10px 12px">Photo of dial</button><button class="btn dark" style="flex:1;padding:10px 12px" onclick="saveNext()">Save &amp; next</button></div></div></div></div>' +
+          '<div class="small">Laid out for the iPad, the primary field device, which is used with no internet connection on the route. The route downloads before the walk, entries save on the iPad, and the reader taps Sync on Wi-Fi (Feature 001). Try typing a value below last month\'s or far above normal to see the warning.</div>';
+      } else {
+        h += panel("Import customers or past readings", '<div class="stack" style="gap:10px"><div class="drop">Drop a CSV or Excel file here, or choose a file. PDF import is best effort and always goes through review.</div><div class="row">' + tag("1. Service locations") + tag("2. Accounts") + tag("3. Account–location links") + tag("4. Meters") + '</div></div>') +
+          table(["Preview", "Rows", "Result"], [["New accounts", "6", tag("Will be added", "good")], ["Matched existing account number", "108", tag("Skipped, never overwritten")], ["Conflicts (same account, different name)", "1", tag("Accept or reject", "warn")]], [0, 1, 0]) +
+          '<div class="row"><button class="btn dark" ' + (ro ? "disabled" : "") + '>Save import</button><button class="btn">Cancel</button></div>';
+      }
+      return h + '</div>';
+    }
+    if (scr === "customers") {
+      return '<div class="stack" style="gap:14px">' + header("Customers & Accounts", "Accounts, service locations, and who pays at each location · example data", ro ? "" : '<button class="btn">Transfer service</button><button class="btn dark">New account</button>', ro) +
+        '<div class="row"><input class="field" style="width:280px" placeholder="Search name, account number, address" aria-label="Search accounts"><select class="field" aria-label="Account status"><option>All statuses</option><option>Active</option><option>Closed</option></select></div>' +
+        table(["Account", "Name", "Service location", "Type", "Meter", "Balance", "Status"], [
+          ['<span class="mono">EX-0001</span>', "Example Customer A", "Example address 1", "Home", "Example meter 001", "$0.00", tag("Active", "good")],
+          ['<span class="mono">EX-0002</span>', "Example Customer B", "Example address 2", "Home", "Axioma W1 (example)", "$84.20", tag("Active", "good")],
+          ['<span class="mono">EX-0003</span>', "Example Customer C", "Example address 3", "Home", "Example meter 003", "$212.75", tag("Past due", "warn")],
+          ['<span class="mono">EX-0004</span>', "Example Facility", "Example facility 1", "Facility", "Axioma W1 (example)", "$0.00", tag("Active", "good")],
+          ['<span class="mono">EX-0007</span>', "Example Customer F (former)", "Example address 2", "Home", "—", "$0.00", tag("Closed")]
+        ], [0, 0, 0, 0, 0, 1, 0]) +
+        panel("Account EX-0002 · history (example data)", '<div class="stack" style="gap:6px;font-size:13px"><div>Service started Jan 15, 2026 at reading 205,900, transferred from EX-0007.</div><div>Meter replaced Oct 3, 2026: final reading on the old meter, initial reading 0 on the new meter. Usage history stays with the location.</div><div class="small">Each account or location has an audit history showing who changed it, what changed, and when (Feature 002).</div></div>') + '</div>';
+    }
+    if (scr === "billing") {
+      var b = '<div class="stack" style="gap:14px">' + header("Billing", "Cycles, rates, invoices, payments, and delinquencies · example data", ro ? "" : '<button class="btn dark">Run December billing</button>', ro) +
+        tabs([["cycles", "Billing cycles"], ["rates", "Rates"], ["invoices", "Invoices"], ["payments", "Payments"], ["delinquent", "Delinquencies"]], S.billTab, "setBillTab");
+      if (S.billTab === "cycles") b += table(["Cycle", "Read window", "Readings ready", "Status", "Invoices"], [["December 2026", "Dec 1 – Dec 31", "108 of 115", tag("Open", "accent"), "—"], ["November 2026", "Nov 1 – Nov 30", "115 of 115", tag("Billed", "good"), "115"], ["October 2026", "Oct 1 – Oct 31", "115 of 115", tag("Billed", "good"), "115"]], [0, 0, 0, 0, 1]);
+      else if (S.billTab === "rates") b += table(["Rate item", "Amount (example)", "Effective"], [["Monthly base charge", "$00.00", "Jan 1, 2026"], ["Usage tier 1", "$0.00 per unit", "Jan 1, 2026"], ["Usage tier 2", "$0.00 per unit", "Jan 1, 2026"], ["Late fee", "$0.00", "Jan 1, 2026"]], [0, 1, 0]) + '<div class="small">Rate amounts are left as zeros on purpose; the board\'s real rate schedule goes here.</div>';
+      else if (S.billTab === "invoices") b += table(["Invoice", "Account", "Customer", "Usage", "Amount", "Status"], [["INV-EX-1101", '<span class="mono">EX-0001</span>', "Example Customer A", "880", "$00.00", tag("Paid", "good")], ["INV-EX-1102", '<span class="mono">EX-0002</span>', "Example Customer B", "530", "$00.00", tag("Sent")], ["INV-EX-1103", '<span class="mono">EX-0003</span>', "Example Customer C", "2,100", "$00.00", tag("Past due", "warn")]], [0, 0, 0, 1, 1, 0]);
+      else if (S.billTab === "payments") b += table(["Date", "Account", "Method", "Amount", "Recorded by"], [["Dec 12, 2026", '<span class="mono">EX-0001</span>', "Check", "$00.00", "Example billing clerk"], ["Dec 10, 2026", '<span class="mono">EX-0004</span>', "Bank transfer", "$00.00", "Example billing clerk"]], [0, 0, 0, 1, 0]);
+      else b += table(["Account", "Customer", "Past due", "Days late", "Last notice"], [['<span class="mono">EX-0003</span>', "Example Customer C", "$212.75", "46", "Dec 1, 2026"], ['<span class="mono">EX-0008</span>', "Example Customer G", "$95.10", "32", "Dec 1, 2026"]], [0, 0, 1, 1, 0]);
+      return b + '</div>';
+    }
+    if (scr === "gateways") {
+      return '<div class="stack" style="gap:14px">' + header("Gateways & Network", "LoRaWAN gateways, backhaul, and meter radios on AWS IoT Core for LoRaWAN · example data", "", ro) +
+        '<div class="tiles">' + tile("Gateways online", "2 / 3", "", "warn") + tile("Radios joined", "61", "of 64 registered") + tile("Uplinks, last 24 h", "1,402") + '</div>' +
+        table(["Gateway", "Site", "Backhaul", "Last seen", "Meters heard", "Status"], [["GW-1", "Example tank site", "Starlink", "2 min ago", "48", tag("Online", "good")], ["GW-2", "Example hilltop", "Starlink", "1 min ago", "37", tag("Online", "good")], ["GW-3", "Example well site", "Starlink", "6 h ago", "0", tag("Offline", "bad")]], [0, 0, 0, 0, 1, 0]) +
+        panel("Meter radios not reporting (example data)", table(["Location", "DevEUI", "Last uplink", "Signal (SNR)", "Likely cause"], [["Example address 6", '<span class="mono">70B3D5E75E00EX01</span>', "Dec 25, 6:10 AM PT", "−14 dB", "Weak signal, deep box"], ["Example address 9", '<span class="mono">70B3D5E75E00EX02</span>', "Dec 24, 6:12 AM PT", "—", "Heard only by GW-3"]])) +
+        '<div class="small">Radio keys (AppKey) are never shown or stored in WaterFlow; they live only in AWS IoT Core.</div></div>';
+    }
+    if (scr === "documents") {
+      var del = S.confirmDelete ? findDoc(S.confirmDelete) : null;
+      var d = '<div class="stack" style="gap:14px">' + header("Documents", "Upload, edit, and remove the files shown on the public Documents page · example data", ro ? "" : '<button class="btn dark" onclick="toggleUpload()">' + (S.showUpload ? "Close upload" : "Upload document") + '</button>', ro);
+      if (S.showUpload && !ro) d += panel("Upload document", '<div class="grid3" style="grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px">' +
+        '<label class="lbl">Title<input class="field" style="width:100%;margin-top:4px" placeholder="e.g., December 2024 Board Meeting Minutes"></label>' +
+        '<label class="lbl">Category<select class="field" style="width:100%;margin-top:4px">' + CATS.map(function (c) { return '<option>' + esc(c.name) + '</option>'; }).join("") + '</select></label>' +
+        '<label class="lbl">Document date<input class="field" style="width:100%;margin-top:4px" placeholder="MM/DD/YYYY"></label>' +
+        '<label class="lbl">Description (optional)<input class="field" style="width:100%;margin-top:4px" placeholder="Short summary shown in the list"></label></div>' +
+        '<div class="drop" style="margin-top:10px">Drop a PDF, PNG, JPG, DOCX, or PPTX here (up to 25 MB)</div><div class="row" style="margin-top:10px"><button class="btn dark">Upload</button><button class="btn" onclick="toggleUpload()">Cancel</button></div>');
+      if (del) d += '<div class="confirm"><div style="font-weight:600">Remove this document?</div><div class="small" style="margin-top:4px">' + esc(del.title) + ' · ' + esc(catName(del.cat)) + ' · ' + esc(del.date) + '</div><div style="font-size:12px;color:var(--faint);margin-top:4px">It disappears from the public site immediately. The record is kept as a soft delete, and the removal is written to the audit log.</div><div class="row" style="margin-top:10px"><button class="btn danger" onclick="closeDelete()">Remove</button><button class="btn" onclick="closeDelete()">Cancel</button></div></div>';
+      d += table(["Title", "Category", "Date", "Type", "Uploaded by", "Actions"], DOCS.slice(0, 8).map(function (x) {
+        return [esc(x.title), esc(catName(x.cat)), esc(x.date), tag(x.type), "Example admin", '<div class="row"><button class="link teal">Edit</button>' + (ro ? "" : '<button class="link red" onclick="askDelete(\'' + x.id + '\')">Remove</button>') + '</div>'];
+      }));
+      return d + '</div>';
+    }
+    if (scr === "audit") {
+      var rows = [
+        ["Dec 28, 2026 9:14 AM PT", "Example admin", "Document uploaded", "document", "December 2026 agenda (example)", "c0ffee01"],
+        ["Dec 27, 2026 3:02 PM PT", "Example billing clerk", "Payment recorded", "payment", "EX-0001", "c0ffee02"],
+        ["Dec 26, 2026 11:40 AM PT", "Example meter reader", "Reading entered", "reading", "Example address 3", "c0ffee03"],
+        ["Dec 20, 2026 8:05 AM PT", "Example admin", "Import run", "import", "Past readings, Nov 2026", "c0ffee04"],
+        ["Dec 18, 2026 4:22 PM PT", "Example admin", "Document removed", "document", "Old notice (example)", "c0ffee05"],
+        ["Dec 15, 2026 10:00 AM PT", "Example admin", "Service transferred", "account_service", "Example address 2", "c0ffee06"],
+        ["Dec 15, 2026 7:48 AM PT", "Example meter reader", "Signed in", "user", "—", "c0ffee07"]
+      ];
+      var users = [], actions = [];
+      rows.forEach(function (r) { if (users.indexOf(r[1]) < 0) users.push(r[1]); if (actions.indexOf(r[2]) < 0) actions.push(r[2]); });
+      var shown = rows.filter(function (r) { return (S.auditUser === "all" || r[1] === S.auditUser) && (S.auditAction === "all" || r[2] === S.auditAction); });
+      return '<div class="stack" style="gap:14px">' + header("Audit Log", "Who did what and when. Read only for everyone; rows cannot be edited or deleted. Example data.") +
+        '<div class="row"><select id="audituser" class="field" aria-label="User"><option value="all">All users</option>' + users.map(function (u) { return '<option' + (S.auditUser === u ? " selected" : "") + '>' + esc(u) + '</option>'; }).join("") + '</select>' +
+        '<select id="auditaction" class="field" aria-label="Action"><option value="all">All actions</option>' + actions.map(function (u) { return '<option' + (S.auditAction === u ? " selected" : "") + '>' + esc(u) + '</option>'; }).join("") + '</select>' +
+        '<input class="field" style="width:160px" placeholder="Date range" aria-label="Date range"></div>' +
+        table(["When", "User", "Action", "Record type", "Record", "Correlation id"], shown.map(function (r) { return [r[0], esc(r[1]), esc(r[2]), r[3], esc(r[4]), '<span class="mono">' + r[5] + '</span>']; })) +
+        '<div class="small">The correlation id links an audit row to the debug logs for the same request.</div></div>';
+    }
+    return '<div class="stack" style="gap:14px">' + header("Settings & Users", "Staff accounts, roles, and company settings · example data", '<button class="btn dark">Invite user</button>') +
+      table(["User", "Email", "Role", "Last sign-in", "Status"], [["Example admin", "admin@example.com", "Admin", "Dec 28, 2026", tag("Active", "good")], ["Example board member", "board@example.com", "Board", "Dec 20, 2026", tag("Active", "good")], ["Example meter reader", "reader@example.com", "Meter Reader", "Dec 26, 2026", tag("Active", "good")], ["Example billing clerk", "billing@example.com", "Billing", "Dec 27, 2026", tag("Active", "good")]]) +
+      '<div class="grid3" style="grid-template-columns:repeat(auto-fit,minmax(240px,1fr))">' + panel("Company", '<div style="font-size:13px">New Avenue Mutual Water Company<br>Public site address: newavenue.example<br>Time zone: Pacific</div>') +
+      panel("Document categories", '<div style="font-size:13px">' + CATS.map(function (c) { return esc(c.name); }).join(" · ") + '</div><div class="small" style="margin-top:6px">Categories are configurable per water company.</div>') + '</div></div>';
+  }
+  function opsConsole() {
+    var groups = ["Overview", "Operations", "Administration"];
+    var side = groups.map(function (g) {
+      var items = OPS_NAV.filter(function (n) { return n[2] === g && ACCESS[n[0]][S.role] !== "none"; });
+      if (!items.length) return "";
+      return '<div><div class="g">' + g + '</div>' + items.map(function (n) { return '<button class="' + (n[0] === S.ops ? "on" : "") + '" onclick="opsGo(\'' + n[0] + '\')"><span>' + esc(n[1]) + '</span>' + (ACCESS[n[0]][S.role] === "view" ? '<span class="v">view</span>' : "") + '</button>'; }).join("") + '</div>';
+    }).join("");
+    return '<div class="frame ops"><div class="opsbar"><div class="row"><span style="font-weight:700;letter-spacing:.3px">WaterFlow</span><span style="font-size:12px;opacity:.75">Operations · New Avenue Mutual Water Company</span></div>' +
+      '<div class="row"><label style="font-size:12px;display:flex;align-items:center;gap:6px">View as <select id="rolesel" class="field" style="padding:3px 8px" aria-label="View as role">' + ROLES.map(function (r) { return '<option' + (S.role === r ? " selected" : "") + '>' + r + '</option>'; }).join("") + '</select></label>' +
+      '<span style="font-size:12px;opacity:.75">Example data</span><button class="so" onclick="signOut()">Sign out</button></div></div>' +
+      '<div class="opsbody"><div class="side">' + side + '<div class="who">Signed in as ' + esc(S.role) + '</div></div><div class="main">' + opsBody() + '</div></div></div>';
+  }
+
+  function render() {
+    var active = document.activeElement, focusId = active && active.id ? active.id : null, caret = null;
+    try { if (active && typeof active.selectionStart === "number") caret = active.selectionStart; } catch (e) { caret = null; }
+    document.getElementById("app").innerHTML = S.area === "public" ? publicSite() : opsConsole();
+    document.getElementById("sw-public").className = S.area === "public" ? "on" : "";
+    document.getElementById("sw-ops").className = S.area === "ops" ? "on" : "";
+    var ds = document.getElementById("docsearch");
+    if (ds) ds.addEventListener("input", function (e) { S.query = e.target.value; S.preview = null; render(); });
+    var dy = document.getElementById("docyear");
+    if (dy) dy.addEventListener("change", function (e) { S.year = e.target.value; render(); });
+    var wi = document.getElementById("walkin");
+    if (wi) wi.addEventListener("input", function (e) { S.walkValue = e.target.value.replace(/[^0-9]/g, ""); render(); });
+    var rs = document.getElementById("rolesel");
+    if (rs) rs.addEventListener("change", function (e) { S.role = e.target.value; render(); });
+    var au = document.getElementById("audituser");
+    if (au) au.addEventListener("change", function (e) { S.auditUser = e.target.value; render(); });
+    var aa = document.getElementById("auditaction");
+    if (aa) aa.addEventListener("change", function (e) { S.auditAction = e.target.value; render(); });
+    if (focusId) { var el = document.getElementById(focusId); if (el) { el.focus(); try { if (caret !== null) el.setSelectionRange(caret, caret); } catch (e2) {} } }
+  }
+  render();
+})();
+</script>
+</body>
+</html>

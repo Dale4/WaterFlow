@@ -3,6 +3,7 @@ import { Link } from 'react-router'
 import { formatAddress } from '../api/directory.ts'
 import { listReadings, type ReadingHistoryItem } from '../api/readings.ts'
 import { useAuth } from '../auth/auth-context.ts'
+import { opsPaths } from '../ops/paths.ts'
 import { ResultTable } from './ResultTable.tsx'
 import { ListResults, SearchPage } from './SearchPage.tsx'
 import { formatReadDate, formatRegister } from './reading-check.ts'
@@ -47,7 +48,7 @@ export function ReadingsPage() {
               key: String(row.id),
               cells: [
                 formatReadDate(row.readDate),
-                <Link key={`${row.id}-location`} to={`/locations/${row.serviceLocationId}`}>
+                <Link key={`${row.id}-location`} to={opsPaths.location(row.serviceLocationId)}>
                   {row.locationCode}{' '}
                   <span className="muted">
                     {formatAddress(row.streetAddress, row.unit, row.city, row.state, row.zip)}

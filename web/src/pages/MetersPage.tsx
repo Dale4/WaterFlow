@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Link } from 'react-router'
 import { formatAddress, listMeters, type MeterListItem } from '../api/directory.ts'
 import { useAuth } from '../auth/auth-context.ts'
+import { opsPaths } from '../ops/paths.ts'
 import { ResultTable } from './ResultTable.tsx'
 import { ListResults, SearchPage } from './SearchPage.tsx'
 import { useDirectoryList } from './useDirectoryList.ts'
@@ -52,7 +53,7 @@ export function MetersPage() {
                 row.size ?? '—',
                 row.status,
                 row.serviceLocationId ? (
-                  <Link key={`${row.id}-location`} to={`/locations/${row.serviceLocationId}`}>
+                  <Link key={`${row.id}-location`} to={opsPaths.location(row.serviceLocationId)}>
                     {row.locationCode}{' '}
                     <span className="muted">
                       {formatAddress(row.streetAddress, row.unit, row.city, row.state, row.zip)}

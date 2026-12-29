@@ -20,8 +20,8 @@ public static class DocumentEndpoints
         var group = app.MapGroup("/documents");
         group.MapGet("/", List);
         group.MapGet("/{id:long}/file", Download);
-        group.MapPost("/", Upload).RequireAuthorization("CanWrite").DisableAntiforgery();
-        group.MapDelete("/{id:long}", Delete).RequireAuthorization("CanWrite");
+        group.MapPost("/", Upload).RequireAuthorization("Operator").DisableAntiforgery();
+        group.MapDelete("/{id:long}", Delete).RequireAuthorization("Operator");
     }
 
     private static async Task<IResult> List(
@@ -50,6 +50,7 @@ public static class DocumentEndpoints
 
     private static async Task<IResult> Download(
         long id,
+        string? mode,
         WaterFlowDbContext db,
         CurrentTenant current,
         CancellationToken cancellationToken)
@@ -62,7 +63,10 @@ public static class DocumentEndpoints
         if (document is null)
             return Results.NotFound();
 
-        return Results.File(document.Content, document.ContentType, document.FileName);
+        var inline = string.Equals(mode, "inline", StringComparison.OrdinalIgnoreCase);
+        return inline
+            ? Results.File(document.Content, document.ContentType)
+            : Results.File(document.Content, document.ContentType, document.FileName);
     }
 
     private static async Task<IResult> Upload(

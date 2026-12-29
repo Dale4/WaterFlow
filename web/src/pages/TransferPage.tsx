@@ -17,6 +17,7 @@ import {
   type ServiceLocationListItem,
 } from '../api/directory.ts'
 import { useAuth } from '../auth/auth-context.ts'
+import { opsPaths } from '../ops/paths.ts'
 import { Field } from './Field.tsx'
 import { useDirectoryList } from './useDirectoryList.ts'
 
@@ -277,7 +278,7 @@ export function TransferPage() {
                   {picked.currentAccount ? (
                     <>
                       Pays now:{' '}
-                      <Link to={`/accounts/${picked.currentAccount.accountId}`}>{picked.currentAccount.name}</Link>
+                      <Link to={opsPaths.account(picked.currentAccount.accountId)}>{picked.currentAccount.name}</Link>
                       <span className="muted"> {picked.currentAccount.accountNumber}</span>
                       {` since ${formatWhen(picked.currentAccount.startDate)}`}
                     </>
@@ -509,7 +510,7 @@ export function TransferPage() {
               {notice ? (
                 <p className="saved" role="status">
                   {notice}{' '}
-                  <Link to={`/locations/${picked.id}`}>View location</Link>
+                  <Link to={opsPaths.location(picked.id)}>View location</Link>
                 </p>
               ) : null}
             </div>

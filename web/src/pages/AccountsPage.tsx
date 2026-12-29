@@ -2,6 +2,8 @@ import { useState } from 'react'
 import { Link } from 'react-router'
 import { formatAddress, listAccounts, type AccountListItem } from '../api/directory.ts'
 import { useAuth } from '../auth/auth-context.ts'
+import { opsPaths } from '../ops/paths.ts'
+import { CustomersNav } from './CustomersNav.tsx'
 import { ResultTable } from './ResultTable.tsx'
 import { ListResults, SearchPage } from './SearchPage.tsx'
 import { useDirectoryList } from './useDirectoryList.ts'
@@ -22,6 +24,8 @@ export function AccountsPage() {
   }
 
   return (
+    <>
+      <CustomersNav />
     <SearchPage
       title="Accounts"
       lede="Search by account number, name, or mailing address."
@@ -43,10 +47,10 @@ export function AccountsPage() {
             rows={rows.map((row) => ({
               key: String(row.id),
               cells: [
-                <Link key={`${row.id}-number`} to={`/accounts/${row.id}`}>
+                <Link key={`${row.id}-number`} to={opsPaths.account(row.id)}>
                   {row.accountNumber}
                 </Link>,
-                <Link key={`${row.id}-name`} to={`/accounts/${row.id}`}>
+                <Link key={`${row.id}-name`} to={opsPaths.account(row.id)}>
                   {row.name}
                 </Link>,
                 formatAddress(row.mailingAddress, null, row.mailingCity, row.mailingState, row.mailingZip),
@@ -57,5 +61,6 @@ export function AccountsPage() {
         )}
       />
     </SearchPage>
+    </>
   )
 }

@@ -140,7 +140,7 @@ export function RoutePage() {
   }
 
   return (
-    <section className="page route-walk">
+    <section className="page">
       <div className="route-head">
         <h1>Read route</h1>
         {choices.length > 1 ? (
@@ -184,7 +184,24 @@ export function RoutePage() {
       ) : null}
       {walk && !loading && stops.length === 0 ? <p className="hint">No meters are installed on this route.</p> : null}
       {walk && stop ? (
-        <>
+        <div className="route-layout">
+          <div className="route-stops">
+            <p className="hint">Route order</p>
+            {stops.map((item, stopIndex) => (
+              <button
+                key={item.serviceLocationId}
+                type="button"
+                className={stopIndex === index ? 'on' : undefined}
+                onClick={() => go(stopIndex)}
+              >
+                <span>
+                  {stopIndex + 1}. {item.locationCode}
+                </span>
+                <span className="hint">{item.enteredToday ? 'Read' : 'Unread'}</span>
+              </button>
+            ))}
+          </div>
+          <div className="route-current">
           <p className="hint count">
             Stop {index + 1} of {stops.length}
             {walk.readDate ? ` · ${formatReadDate(walk.readDate)}` : ''}
@@ -277,7 +294,8 @@ export function RoutePage() {
               Next
             </button>
           </div>
-        </>
+          </div>
+        </div>
       ) : null}
     </section>
   )

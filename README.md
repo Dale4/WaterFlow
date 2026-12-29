@@ -24,9 +24,9 @@ ASP.NET Core 10 Minimal API scaffold, packaged as a Docker image.
 | POST | `/platform-admins` | Platform admin creates another platform admin |
 | DELETE | `/platform-admins/{userId}` | Platform admin removes a platform admin |
 | GET | `/documents` | Public list of this subdomain's website documents |
-| GET | `/documents/{id}/file` | Public download of one website document for this subdomain |
-| POST | `/documents` | Operator or billing clerk adds a document for this water company |
-| DELETE | `/documents/{id}` | Operator or billing clerk removes a document for this water company |
+| GET | `/documents/{id}/file` | Public download of one website document for this subdomain. `mode=inline` opens the file in the browser; `mode=attachment` (default) downloads it |
+| POST | `/documents` | Operator adds a document for this water company |
+| DELETE | `/documents/{id}` | Operator removes a document for this water company |
 
 ## Authentication
 
@@ -107,7 +107,7 @@ curl -H "Host: newave.localhost" http://localhost:5080/tenant
 
 The login app lives in [web/](web/). It is a separate Vite project and is not part of the API image. Local sign-in does not use S3 or CloudFront.
 
-On a tenant host the public pages are Home, About Us, Services, Documents, and Contact Us. Each subdomain, and therefore each water company, has its own documents. `newave.waterflowsys.com` lists New Ave files only. Another `{slug}.waterflowsys.com` host lists that company's files only. Documents are grouped into Board Meeting Minutes, Board Meeting Agendas, Annual Shareholders' Meeting, Water Quality, Special Projects, Bylaws & Company Info, and Notices. Minutes and agendas are listed by year, newest first. Anyone on that host can open and download those files. An Operator or Billing clerk signed in to that water system can add or remove them. Files are stored with the tenant record, up to 20 MB each.
+On a tenant host the public pages are Home, About Us, Services, Documents, and Contact Us. Each subdomain, and therefore each water company, has its own documents. `newave.waterflowsys.com` lists New Ave files only. Another `{slug}.waterflowsys.com` host lists that company's files only. Documents are grouped into Board Meeting Minutes, Board Meeting Agendas, Annual Shareholders' Meeting, Water Quality, Special Projects, Bylaws & Company Info, and Notices. Minutes, agendas, annual meeting files, and water-quality reports are listed by year, newest first. Anyone on that host can open and download those files. An Operator signed in to that water system can add or remove them from the operations console. Staff reach the console from the Staff Login link in the public footer. Files are stored with the tenant record, up to 20 MB each.
 
 Start the API first, then the web app:
 

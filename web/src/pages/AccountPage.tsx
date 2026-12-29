@@ -11,7 +11,8 @@ import {
   type AccountInput,
 } from '../api/directory.ts'
 import { useAuth } from '../auth/auth-context.ts'
-import { canWrite } from '../auth/roles.ts'
+import { canWriteCustomers } from '../auth/roles.ts'
+import { opsPaths } from '../ops/paths.ts'
 import { Field } from './Field.tsx'
 import { ResultTable } from './ResultTable.tsx'
 
@@ -73,7 +74,7 @@ export function AccountPage() {
   const missing = !Number.isInteger(id) || id <= 0
   const { session, profile } = useAuth()
   const token = session?.token ?? ''
-  const canEdit = canWrite(profile?.role)
+  const canEdit = canWriteCustomers(profile?.role)
   const [detail, setDetail] = useState<AccountDetail | null>(null)
   const [form, setForm] = useState<AccountForm | null>(null)
   const [loading, setLoading] = useState(true)
@@ -149,7 +150,7 @@ export function AccountPage() {
 
   return (
     <section className="page">
-      <Link className="back" to="/accounts">
+      <Link className="back" to={opsPaths.accounts}>
         Accounts
       </Link>
       <h1>{detail?.name ?? 'Account'}</h1>
@@ -277,7 +278,7 @@ export function AccountPage() {
                 rows={detail.locations.map((location) => ({
                   key: `${location.serviceLocationId}-${location.startDate}`,
                   cells: [
-                    <Link key={location.serviceLocationId} to={`/locations/${location.serviceLocationId}`}>
+                    <Link key={location.serviceLocationId} to={opsPaths.location(location.serviceLocationId)}>
                       {location.locationCode}
                     </Link>,
                     formatAddress(
