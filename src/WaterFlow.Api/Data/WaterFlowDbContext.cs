@@ -40,6 +40,8 @@ public class WaterFlowDbContext : IdentityDbContext<ApplicationUser>
 
     public DbSet<AccountService> AccountServices => Set<AccountService>();
 
+    public DbSet<SiteDocument> SiteDocuments => Set<SiteDocument>();
+
     public override int SaveChanges(bool acceptAllChangesOnSuccess)
     {
         StampAuditTimes();
@@ -97,6 +99,7 @@ public class WaterFlowDbContext : IdentityDbContext<ApplicationUser>
         ConfigureMeterInstallation(builder);
         ConfigureRadioAssignment(builder);
         ConfigureAccountService(builder);
+        ConfigureSiteDocument(builder);
 
         foreach (var type in typeof(WaterFlowDbContext).Assembly.GetTypes())
         {
@@ -270,6 +273,24 @@ public class WaterFlowDbContext : IdentityDbContext<ApplicationUser>
             entity.HasOne(link => link.Account)
                 .WithMany(account => account.AccountServices)
                 .HasForeignKey(link => link.AccountId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+    }
+
+    private static void ConfigureSiteDocument(ModelBuilder builder)
+    {
+        builder.Entity<SiteDocument>(entity =>
+        {
+            entity.Property(document => document.Category)
+                .HasConversion<string>()
+                .HasMaxLength(40);
+            entity.Property(document => document.Title).HasMaxLength(200);
+            entity.Property(document => document.FileName).HasMaxLength(260);
+            entity.Property(document => document.ContentType).HasMaxLength(200);
+            entity.HasIndex(document => new { document.TenantId, document.Category, document.DocumentDate });
+            entity.HasOne(document => document.Tenant)
+                .WithMany()
+                .HasForeignKey(document => document.TenantId)
                 .OnDelete(DeleteBehavior.Restrict);
         });
     }

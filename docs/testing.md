@@ -55,6 +55,14 @@ The host uses SQLite, not RDS. Identity and JWT settings are supplied by the tes
 - `GET /auth/me` without a token returns 401
 - A member of another tenant cannot log in on the New Avenue host or set a New Avenue user's password
 
+**Documents** (`DocumentIntegrationTests`)
+
+- Anyone on the tenant host can list and download website documents
+- The list is newest first
+- An Operator or Billing clerk can add and remove a document. A homeowner cannot
+- Another tenant cannot see, download, or delete the file
+- Upload rejects a missing title, unknown category, bad date, and unsupported file type
+
 The integration class uses `IClassFixture<WaterFlowApiFactory>` so one test host is created per class.
 
 ## Adding tests
