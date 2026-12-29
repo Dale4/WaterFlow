@@ -2,7 +2,9 @@ import { useState } from 'react'
 import { Link } from 'react-router'
 import { formatAddress, listServiceLocations, type ServiceLocationListItem } from '../api/directory.ts'
 import { useAuth } from '../auth/auth-context.ts'
-import { canWrite } from '../auth/roles.ts'
+import { canWriteCustomers } from '../auth/roles.ts'
+import { opsPaths } from '../ops/paths.ts'
+import { CustomersNav } from './CustomersNav.tsx'
 import { ResultTable } from './ResultTable.tsx'
 import { ListResults, SearchPage } from './SearchPage.tsx'
 import { useDirectoryList } from './useDirectoryList.ts'
@@ -23,14 +25,16 @@ export function LocationsPage() {
   }
 
   return (
+    <>
+      <CustomersNav />
     <SearchPage
       title="Service locations"
       lede="Search by location number, street address, or the account that pays for it now."
       query={query}
       onQuery={setQuery}
       aside={
-        canWrite(profile?.role) ? (
-          <Link className="button" to="/locations/new">
+        canWriteCustomers(profile?.role) ? (
+          <Link className="button" to={opsPaths.locationNew}>
             New location
           </Link>
         ) : null
@@ -51,12 +55,12 @@ export function LocationsPage() {
             rows={rows.map((row) => ({
               key: String(row.id),
               cells: [
-                <Link key={`${row.id}-number`} to={`/locations/${row.id}`}>
+                <Link key={`${row.id}-number`} to={opsPaths.location(row.id)}>
                   {row.locationCode}
                 </Link>,
                 formatAddress(row.streetAddress, row.unit, row.city, row.state, row.zip),
                 row.accountId ? (
-                  <Link key={`${row.id}-payer`} to={`/accounts/${row.accountId}`}>
+                  <Link key={`${row.id}-payer`} to={opsPaths.account(row.accountId)}>
                     {row.accountName} <span className="muted">{row.accountNumber}</span>
                   </Link>
                 ) : (
@@ -69,5 +73,6 @@ export function LocationsPage() {
         )}
       />
     </SearchPage>
+    </>
   )
 }

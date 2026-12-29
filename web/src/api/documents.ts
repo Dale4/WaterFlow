@@ -1,13 +1,13 @@
 import { ApiError, apiFetch, apiUrl, readErrorCode } from './client.ts'
 
 export const documentCategories = [
-  { id: 'BoardMeetingMinutes', label: 'Board Meeting Minutes', groupByYear: true },
-  { id: 'BoardMeetingAgendas', label: 'Board Meeting Agendas', groupByYear: true },
-  { id: 'AnnualShareholdersMeeting', label: "Annual Shareholders' Meeting", groupByYear: false },
-  { id: 'WaterQuality', label: 'Water Quality', groupByYear: false },
-  { id: 'SpecialProjects', label: 'Special Projects', groupByYear: false },
-  { id: 'BylawsAndCompanyInfo', label: 'Bylaws & Company Info', groupByYear: false },
-  { id: 'Notices', label: 'Notices', groupByYear: false },
+  { id: 'BoardMeetingMinutes', slug: 'minutes', label: 'Board Meeting Minutes', groupByYear: true, blurb: 'Board meeting minutes, grouped by year.' },
+  { id: 'BoardMeetingAgendas', slug: 'agendas', label: 'Board Meeting Agendas', groupByYear: true, blurb: 'Board meeting agendas, grouped by year.' },
+  { id: 'AnnualShareholdersMeeting', slug: 'annual', label: "Annual Shareholders' Meeting", groupByYear: true, blurb: 'Annual shareholders meeting reports, notices, and presentations.' },
+  { id: 'WaterQuality', slug: 'quality', label: 'Water Quality', groupByYear: true, blurb: 'Consumer Confidence Reports and lab reports.' },
+  { id: 'SpecialProjects', slug: 'projects', label: 'Special Projects', groupByYear: false, blurb: 'Project files for the water system.' },
+  { id: 'BylawsAndCompanyInfo', slug: 'bylaws', label: 'Bylaws & Company Info', groupByYear: false, blurb: 'ByLaws, maps, and company information.' },
+  { id: 'Notices', slug: 'notices', label: 'Notices', groupByYear: false, blurb: 'Notices from the board.' },
 ] as const
 
 export type DocumentCategory = (typeof documentCategories)[number]['id']
@@ -41,8 +41,48 @@ export function documentErrorMessage(caught: unknown) {
   return errorText.request_failed
 }
 
-export function documentFileUrl(id: number) {
-  return apiUrl(`/documents/${id}/file`)
+export function categoryBySlug(slug: string | undefined) {
+  return documentCategories.find((item) => item.slug === slug) ?? null
+}
+
+export function categoryLabel(id: DocumentCategory) {
+  return documentCategories.find((item) => item.id === id)?.label ?? id
+}
+
+export function documentFileUrl(id: number, mode: 'inline' | 'attachment' = 'attachment') {
+  return apiUrl(`/documents/${id}/file?mode=${mode}`)
+}
+
+export function fileKind(document: SiteDocument) {
+  const name = document.fileName.toLowerCase()
+  if (document.contentType.startsWith('image/') || /\.(png|jpe?g|gif|webp)$/.test(name)) {
+    return 'Image'
+  }
+  if (document.contentType === 'application/pdf' || name.endsWith('.pdf')) {
+    return 'PDF'
+  }
+  if (name.endsWith('.docx') || name.endsWith('.doc')) {
+    return 'DOCX'
+  }
+  if (name.endsWith('.pptx') || name.endsWith('.ppt')) {
+    return 'PPTX'
+  }
+  return 'File'
+}
+
+export function canPreview(document: SiteDocument) {
+  const kind = fileKind(document)
+  return kind === 'PDF' || kind === 'Image'
+}
+
+export function formatFileSize(bytes: number) {
+  if (bytes < 1024) {
+    return `${bytes} B`
+  }
+  if (bytes < 1024 * 1024) {
+    return `${Math.round(bytes / 1024)} KB`
+  }
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`
 }
 
 export async function listDocuments(): Promise<SiteDocument[]> {

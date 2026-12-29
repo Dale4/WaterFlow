@@ -11,7 +11,8 @@ import {
   type ServiceLocationInput,
 } from '../api/directory.ts'
 import { useAuth } from '../auth/auth-context.ts'
-import { canWrite } from '../auth/roles.ts'
+import { canWriteCustomers, canWriteMeters } from '../auth/roles.ts'
+import { opsPaths } from '../ops/paths.ts'
 import { Field } from './Field.tsx'
 import { LocationReadings } from './LocationReadings.tsx'
 import { ResultTable } from './ResultTable.tsx'
@@ -65,7 +66,8 @@ export function LocationPage() {
   const missing = !Number.isInteger(id) || id <= 0
   const { session, profile } = useAuth()
   const token = session?.token ?? ''
-  const canEdit = canWrite(profile?.role)
+  const canEdit = canWriteCustomers(profile?.role)
+  const canEnterReading = canWriteMeters(profile?.role)
   const [detail, setDetail] = useState<ServiceLocationDetail | null>(null)
   const [form, setForm] = useState<LocationForm | null>(null)
   const [loading, setLoading] = useState(true)
@@ -146,14 +148,14 @@ export function LocationPage() {
 
   return (
     <section className="page">
-      <Link className="back" to="/locations">
+      <Link className="back" to={opsPaths.locations}>
         Service locations
       </Link>
       <h1>{heading}</h1>
       <p className="lede">{detail ? detail.locationCode : 'Service location details'}</p>
       {detail && canEdit ? (
         <p>
-          <Link to={`/transfer?location=${detail.id}`}>Transfer, start, or stop service</Link>
+          <Link to={`${opsPaths.transfer}?location=${detail.id}`}>Transfer, start, or stop service</Link>
         </p>
       ) : null}
       {loading ? <p className="hint">Loading…</p> : null}
@@ -227,7 +229,7 @@ export function LocationPage() {
               </p>
             ) : null}
           </form>
-          <LocationReadings locationId={id} token={token} canWrite={canEdit} />
+          <LocationReadings locationId={id} token={token} canWrite={canEnterReading} />
           <section className="record-section">
             <h2>Who pays now</h2>
             {detail.currentAccount ? (
@@ -235,7 +237,7 @@ export function LocationPage() {
                 <div>
                   <dt>Account</dt>
                   <dd>
-                    <Link to={`/accounts/${detail.currentAccount.accountId}`}>{detail.currentAccount.name}</Link>
+                    <Link to={opsPaths.account(detail.currentAccount.accountId)}>{detail.currentAccount.name}</Link>
                     <span className="muted"> {detail.currentAccount.accountNumber}</span>
                   </dd>
                 </div>
@@ -259,7 +261,7 @@ export function LocationPage() {
                 rows={detail.pastAccounts.map((account) => ({
                   key: `${account.accountId}-${account.startDate}`,
                   cells: [
-                    <Link key={account.accountId} to={`/accounts/${account.accountId}`}>
+                    <Link key={account.accountId} to={opsPaths.account(account.accountId)}>
                       {account.name} <span className="muted">{account.accountNumber}</span>
                     </Link>,
                     formatWhen(account.startDate),

@@ -48,7 +48,26 @@ public class DocumentIntegrationTests : IClassFixture<WaterFlowApiFactory>
         Assert.Equal(HttpStatusCode.OK, download.StatusCode);
         Assert.Equal("application/pdf", download.Content.Headers.ContentType?.MediaType);
         Assert.Equal("November minutes", Encoding.UTF8.GetString(await download.Content.ReadAsByteArrayAsync()));
+        Assert.Equal("attachment", download.Content.Headers.ContentDisposition?.DispositionType);
         Assert.Equal(tenantId, (await FindAsync(tenantId, uploaded.Id)).TenantId);
+    }
+
+    [Fact]
+    public async Task Download_InlineModeOmitsTheAttachmentName()
+    {
+        var (_, token, slug) = await SignInAsync();
+        var uploaded = await UploadAsync(token, "WaterQuality", "2024 CCR", "2024-06-01", "ccr.pdf", "ccr-bytes");
+
+        var inline = await SendPublicAsync(HttpMethod.Get, $"/documents/{uploaded.Id}/file?mode=inline", slug);
+        Assert.Equal(HttpStatusCode.OK, inline.StatusCode);
+        Assert.Equal("application/pdf", inline.Content.Headers.ContentType?.MediaType);
+        Assert.Equal("ccr-bytes", Encoding.UTF8.GetString(await inline.Content.ReadAsByteArrayAsync()));
+        Assert.NotEqual("attachment", inline.Content.Headers.ContentDisposition?.DispositionType);
+
+        var attachment = await SendPublicAsync(HttpMethod.Get, $"/documents/{uploaded.Id}/file?mode=attachment", slug);
+        Assert.Equal(HttpStatusCode.OK, attachment.StatusCode);
+        Assert.Equal("attachment", attachment.Content.Headers.ContentDisposition?.DispositionType);
+        Assert.Equal("ccr.pdf", attachment.Content.Headers.ContentDisposition?.FileName?.Trim('"'));
     }
 
     [Fact]
@@ -66,13 +85,13 @@ public class DocumentIntegrationTests : IClassFixture<WaterFlowApiFactory>
     }
 
     [Fact]
-    public async Task UploadAndDelete_RequireAWriter()
+    public async Task UploadAndDelete_RequireAnOperator()
     {
         var anonymous = await _client.PostAsync("/documents", new MultipartFormDataContent());
         Assert.Equal(HttpStatusCode.Unauthorized, anonymous.StatusCode);
 
-        var (_, writerToken, slug) = await SignInAsync();
-        var uploaded = await UploadAsync(writerToken, "WaterQuality", "2024 CCR", "2025-05-07", "ccr.pdf", "ccr");
+        var (_, operatorToken, slug) = await SignInAsync();
+        var uploaded = await UploadAsync(operatorToken, "WaterQuality", "2024 CCR", "2025-05-07", "ccr.pdf", "ccr");
 
         var (_, homeownerToken, _) = await SignInAsync(MemberRole.Homeowner, slug);
         var forbiddenUpload = await UploadResponseAsync(homeownerToken, "WaterQuality", "Nope", "2025-01-01", "ccr.pdf", "ccr");
@@ -81,7 +100,18 @@ public class DocumentIntegrationTests : IClassFixture<WaterFlowApiFactory>
         var forbiddenDelete = await SendAsync(HttpMethod.Delete, $"/documents/{uploaded.Id}", homeownerToken);
         Assert.Equal(HttpStatusCode.Forbidden, forbiddenDelete.StatusCode);
 
-        var deleted = await SendAsync(HttpMethod.Delete, $"/documents/{uploaded.Id}", writerToken);
+        var (_, clerkToken, _) = await SignInAsync(MemberRole.BillingClerk, slug);
+        var clerkUpload = await UploadResponseAsync(clerkToken, "WaterQuality", "Nope", "2025-01-01", "ccr.pdf", "ccr");
+        Assert.Equal(HttpStatusCode.Forbidden, clerkUpload.StatusCode);
+
+        var clerkDelete = await SendAsync(HttpMethod.Delete, $"/documents/{uploaded.Id}", clerkToken);
+        Assert.Equal(HttpStatusCode.Forbidden, clerkDelete.StatusCode);
+
+        var (_, boardToken, _) = await SignInAsync(MemberRole.Board, slug);
+        var boardUpload = await UploadResponseAsync(boardToken, "WaterQuality", "Nope", "2025-01-01", "ccr.pdf", "ccr");
+        Assert.Equal(HttpStatusCode.Forbidden, boardUpload.StatusCode);
+
+        var deleted = await SendAsync(HttpMethod.Delete, $"/documents/{uploaded.Id}", operatorToken);
         Assert.Equal(HttpStatusCode.NoContent, deleted.StatusCode);
 
         var list = await SendPublicAsync(HttpMethod.Get, "/documents", slug);
@@ -172,7 +202,7 @@ public class DocumentIntegrationTests : IClassFixture<WaterFlowApiFactory>
     }
 
     private async Task<(Guid TenantId, string Token, string Slug)> SignInAsync(
-        MemberRole role = MemberRole.BillingClerk,
+        MemberRole role = MemberRole.Operator,
         string? existingSlug = null)
     {
         var tenantId = Guid.NewGuid();

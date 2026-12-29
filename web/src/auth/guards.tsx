@@ -1,8 +1,16 @@
 import type { ReactNode } from 'react'
-import { Navigate } from 'react-router'
+import { Navigate, useLocation } from 'react-router'
 import { readHost } from '../host.ts'
+import { opsHome, staffLoginPath } from '../ops/paths.ts'
+import { RoleBlockedPage } from '../pages/RoleBlockedPage.tsx'
 import { useAuth } from './auth-context.ts'
-import { canWrite } from './roles.ts'
+import {
+  canAccessConsole,
+  canOpenSection,
+  canWriteCustomers,
+  canWriteMeters,
+  type ConsoleSection,
+} from './roles.ts'
 
 export function RequirePlatformHost({ children }: { children: ReactNode }) {
   if (readHost().kind !== 'platform') {
@@ -20,11 +28,39 @@ export function RequireTenantHost({ children }: { children: ReactNode }) {
 
 export function RequireAuth({ children }: { children: ReactNode }) {
   const { status } = useAuth()
+  const location = useLocation()
   if (status === 'restoring') {
     return <p className="lede">Checking session…</p>
   }
   if (status !== 'signed-in') {
-    return <Navigate to="/login" replace />
+    const login = readHost().kind === 'tenant' ? staffLoginPath : '/login'
+    return <Navigate to={login} replace state={{ from: location.pathname + location.search }} />
+  }
+  return children
+}
+
+export function RequireConsole({ children }: { children: ReactNode }) {
+  const { status, profile } = useAuth()
+  const location = useLocation()
+  if (status === 'restoring') {
+    return <p className="lede">Checking session…</p>
+  }
+  if (status !== 'signed-in') {
+    return <Navigate to={staffLoginPath} replace state={{ from: location.pathname + location.search }} />
+  }
+  if (!canAccessConsole(profile?.role)) {
+    return <RoleBlockedPage />
+  }
+  return children
+}
+
+export function RequireSection({ section, children }: { section: ConsoleSection; children: ReactNode }) {
+  const { status, profile } = useAuth()
+  if (status === 'restoring') {
+    return <p className="lede">Checking session…</p>
+  }
+  if (!canOpenSection(profile?.role, section)) {
+    return <RoleBlockedPage />
   }
   return children
 }
@@ -34,19 +70,19 @@ export function RequireWriter({ children }: { children: ReactNode }) {
   if (status === 'restoring') {
     return <p className="lede">Checking session…</p>
   }
-  if (status !== 'signed-in' || !canWrite(profile?.role)) {
-    return <Navigate to="/" replace />
+  if (status !== 'signed-in' || !canWriteCustomers(profile?.role)) {
+    return <Navigate to={opsHome} replace />
   }
   return children
 }
 
-export function RequireRoute({ children }: { children: ReactNode }) {
-  const { status, session, profile } = useAuth()
+export function RequireMeterWriter({ children }: { children: ReactNode }) {
+  const { status, profile } = useAuth()
   if (status === 'restoring') {
     return <p className="lede">Checking session…</p>
   }
-  if (status === 'signed-in' && !canWrite(profile?.role ?? session?.role)) {
-    return <Navigate to="/" replace />
+  if (status !== 'signed-in' || !canWriteMeters(profile?.role)) {
+    return <RoleBlockedPage />
   }
   return children
 }
