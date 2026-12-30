@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using WaterFlow.Api.Audit;
 using WaterFlow.Api.Auth;
 using WaterFlow.Api.Data;
 using WaterFlow.Api.Directory;
@@ -73,6 +74,7 @@ public static class DocumentEndpoints
         HttpRequest request,
         WaterFlowDbContext db,
         CurrentTenant current,
+        HttpContext http,
         CancellationToken cancellationToken)
     {
         if (DirectoryText.MissingTenant(current) is { } missing)
@@ -123,6 +125,16 @@ public static class DocumentEndpoints
         };
         db.SiteDocuments.Add(document);
         await db.SaveChangesAsync(cancellationToken);
+        await AuditLog.WriteAsync(
+            db,
+            current,
+            http,
+            "Document uploaded",
+            "document",
+            document.Id.ToString(),
+            document.Title,
+            document.Category.ToString(),
+            cancellationToken);
 
         return Results.Ok(new DocumentListItem(
             document.Id,
@@ -138,6 +150,7 @@ public static class DocumentEndpoints
         long id,
         WaterFlowDbContext db,
         CurrentTenant current,
+        HttpContext http,
         CancellationToken cancellationToken)
     {
         if (DirectoryText.MissingTenant(current) is { } missing)
@@ -147,8 +160,20 @@ public static class DocumentEndpoints
         if (document is null)
             return Results.NotFound();
 
+        var title = document.Title;
+        var documentId = document.Id;
         db.SiteDocuments.Remove(document);
         await db.SaveChangesAsync(cancellationToken);
+        await AuditLog.WriteAsync(
+            db,
+            current,
+            http,
+            "Document removed",
+            "document",
+            documentId.ToString(),
+            title,
+            null,
+            cancellationToken);
         return Results.NoContent();
     }
 

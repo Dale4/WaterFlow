@@ -42,6 +42,8 @@ public class WaterFlowDbContext : IdentityDbContext<ApplicationUser>
 
     public DbSet<SiteDocument> SiteDocuments => Set<SiteDocument>();
 
+    public DbSet<AuditEvent> AuditEvents => Set<AuditEvent>();
+
     public override int SaveChanges(bool acceptAllChangesOnSuccess)
     {
         StampAuditTimes();
@@ -100,6 +102,7 @@ public class WaterFlowDbContext : IdentityDbContext<ApplicationUser>
         ConfigureRadioAssignment(builder);
         ConfigureAccountService(builder);
         ConfigureSiteDocument(builder);
+        ConfigureAuditEvent(builder);
 
         foreach (var type in typeof(WaterFlowDbContext).Assembly.GetTypes())
         {
@@ -291,6 +294,27 @@ public class WaterFlowDbContext : IdentityDbContext<ApplicationUser>
             entity.HasOne(document => document.Tenant)
                 .WithMany()
                 .HasForeignKey(document => document.TenantId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+    }
+
+    private static void ConfigureAuditEvent(ModelBuilder builder)
+    {
+        builder.Entity<AuditEvent>(entity =>
+        {
+            entity.Property(item => item.UserId).HasMaxLength(64);
+            entity.Property(item => item.UserEmail).HasMaxLength(256);
+            entity.Property(item => item.Action).HasMaxLength(80);
+            entity.Property(item => item.RecordType).HasMaxLength(40);
+            entity.Property(item => item.RecordId).HasMaxLength(64);
+            entity.Property(item => item.RecordLabel).HasMaxLength(200);
+            entity.Property(item => item.Detail).HasMaxLength(400);
+            entity.Property(item => item.CorrelationId).HasMaxLength(128);
+            entity.HasIndex(item => new { item.TenantId, item.OccurredAt });
+            entity.HasIndex(item => new { item.TenantId, item.RecordType, item.RecordId });
+            entity.HasOne(item => item.Tenant)
+                .WithMany()
+                .HasForeignKey(item => item.TenantId)
                 .OnDelete(DeleteBehavior.Restrict);
         });
     }

@@ -1,6 +1,7 @@
 using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
 using Microsoft.EntityFrameworkCore;
+using WaterFlow.Api.Audit;
 using WaterFlow.Api.Auth;
 using WaterFlow.Api.Data;
 using WaterFlow.Api.Readings;
@@ -404,6 +405,7 @@ public static class ReadingEndpoints
         ClaimsPrincipal user,
         WaterFlowDbContext db,
         CurrentTenant current,
+        HttpContext http,
         CancellationToken cancellationToken)
     {
         if (DirectoryText.MissingTenant(current) is { } missing)
@@ -506,6 +508,18 @@ public static class ReadingEndpoints
         {
             return Problem("reading_exists", StatusCodes.Status409Conflict);
         }
+
+        await AuditLog.WriteAsync(
+            db,
+            current,
+            http,
+            "Reading entered",
+            "location",
+            location.Id.ToString(),
+            location.LocationCode,
+            $"{PacificClock.DayText(readAt)} {reading.RegisterValue}",
+            cancellationToken,
+            serviceLocationId: location.Id);
 
         return Results.Ok(new ReadingCreated(
             reading.Id,

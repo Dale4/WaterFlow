@@ -13,10 +13,11 @@ import {
   type ServiceLocationInput,
 } from '../api/directory.ts'
 import { useAuth } from '../auth/auth-context.ts'
-import { canWriteCustomers, canWriteMeters } from '../auth/roles.ts'
+import { canOpenSection, canWriteCustomers, canWriteMeters } from '../auth/roles.ts'
 import { opsPaths } from '../ops/paths.ts'
 import { Field } from './Field.tsx'
 import { LocationReadings } from './LocationReadings.tsx'
+import { RecordAuditHistory } from './RecordAuditHistory.tsx'
 import { ResultTable } from './ResultTable.tsx'
 
 type LocationForm = {
@@ -78,6 +79,7 @@ export function LocationPage() {
   const token = session?.token ?? ''
   const canEdit = canWriteCustomers(profile?.role)
   const canEnterReading = canWriteMeters(profile?.role)
+  const canSeeAudit = canOpenSection(profile?.role, 'audit')
   const [detail, setDetail] = useState<ServiceLocationDetail | null>(null)
   const [form, setForm] = useState<LocationForm | null>(null)
   const [loading, setLoading] = useState(true)
@@ -329,6 +331,13 @@ export function LocationPage() {
               </>
             )}
           </section>
+          {canSeeAudit ? (
+            <RecordAuditHistory
+              token={token}
+              query={{ serviceLocationId: id }}
+              reloadKey={`${detail.id}-${notice ?? ''}`}
+            />
+          ) : null}
         </>
       ) : null}
     </section>

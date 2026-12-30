@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using WaterFlow.Api.Audit;
 using WaterFlow.Api.Auth;
 using WaterFlow.Api.Data;
 
@@ -70,6 +71,7 @@ public static class ServiceLocationEndpoints
         UpdateServiceLocationRequest request,
         WaterFlowDbContext db,
         CurrentTenant current,
+        HttpContext http,
         CancellationToken cancellationToken)
     {
         if (DirectoryText.MissingTenant(current) is { } missing)
@@ -111,6 +113,18 @@ public static class ServiceLocationEndpoints
             return Results.Json(new ErrorResponse("location_number_in_use"), statusCode: StatusCodes.Status409Conflict);
         }
 
+        await AuditLog.WriteAsync(
+            db,
+            current,
+            http,
+            "Location updated",
+            "location",
+            location.Id.ToString(),
+            location.LocationCode,
+            null,
+            cancellationToken,
+            serviceLocationId: location.Id);
+
         var saved = await FindAsync(db, id, cancellationToken);
         return saved is null ? Results.NotFound() : Results.Ok(Map(saved));
     }
@@ -119,6 +133,7 @@ public static class ServiceLocationEndpoints
         UpdateServiceLocationRequest request,
         WaterFlowDbContext db,
         CurrentTenant current,
+        HttpContext http,
         CancellationToken cancellationToken)
     {
         if (DirectoryText.MissingTenant(current) is { } missing)
@@ -160,6 +175,18 @@ public static class ServiceLocationEndpoints
         {
             return Results.Json(new ErrorResponse("location_number_in_use"), statusCode: StatusCodes.Status409Conflict);
         }
+
+        await AuditLog.WriteAsync(
+            db,
+            current,
+            http,
+            "Location created",
+            "location",
+            location.Id.ToString(),
+            location.LocationCode,
+            null,
+            cancellationToken,
+            serviceLocationId: location.Id);
 
         var saved = await FindAsync(db, location.Id, cancellationToken);
         return saved is null
