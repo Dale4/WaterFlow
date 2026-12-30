@@ -1,5 +1,6 @@
 using System.Text;
 using Microsoft.EntityFrameworkCore;
+using WaterFlow.Api.Audit;
 using WaterFlow.Api.Auth;
 using WaterFlow.Api.Data;
 
@@ -15,24 +16,24 @@ public static class ImportEndpoints
         group.MapGet("/status", Status);
         group.MapPost("/accounts/preview", (HttpRequest request, WaterFlowDbContext db, CurrentTenant current, CancellationToken cancellationToken) =>
             Preview(request, db, current, DataImport.PreviewAccountsAsync, cancellationToken));
-        group.MapPost("/accounts", (HttpRequest request, WaterFlowDbContext db, CurrentTenant current, CancellationToken cancellationToken) =>
-            Commit(request, db, current, DataImport.CommitAccountsAsync, cancellationToken));
+        group.MapPost("/accounts", (HttpRequest request, WaterFlowDbContext db, CurrentTenant current, HttpContext http, CancellationToken cancellationToken) =>
+            Commit(request, db, current, http, "Accounts", DataImport.CommitAccountsAsync, cancellationToken));
         group.MapPost("/service-locations/preview", (HttpRequest request, WaterFlowDbContext db, CurrentTenant current, CancellationToken cancellationToken) =>
             Preview(request, db, current, DataImport.PreviewServiceLocationsAsync, cancellationToken));
-        group.MapPost("/service-locations", (HttpRequest request, WaterFlowDbContext db, CurrentTenant current, CancellationToken cancellationToken) =>
-            Commit(request, db, current, DataImport.CommitServiceLocationsAsync, cancellationToken));
+        group.MapPost("/service-locations", (HttpRequest request, WaterFlowDbContext db, CurrentTenant current, HttpContext http, CancellationToken cancellationToken) =>
+            Commit(request, db, current, http, "Service locations", DataImport.CommitServiceLocationsAsync, cancellationToken));
         group.MapPost("/account-services/preview", (HttpRequest request, WaterFlowDbContext db, CurrentTenant current, CancellationToken cancellationToken) =>
             Preview(request, db, current, DataImport.PreviewAccountServicesAsync, cancellationToken));
-        group.MapPost("/account-services", (HttpRequest request, WaterFlowDbContext db, CurrentTenant current, CancellationToken cancellationToken) =>
-            Commit(request, db, current, DataImport.CommitAccountServicesAsync, cancellationToken));
+        group.MapPost("/account-services", (HttpRequest request, WaterFlowDbContext db, CurrentTenant current, HttpContext http, CancellationToken cancellationToken) =>
+            Commit(request, db, current, http, "Account services", DataImport.CommitAccountServicesAsync, cancellationToken));
         group.MapPost("/meters/preview", (HttpRequest request, WaterFlowDbContext db, CurrentTenant current, CancellationToken cancellationToken) =>
             Preview(request, db, current, DataImport.PreviewMetersAsync, cancellationToken));
-        group.MapPost("/meters", (HttpRequest request, WaterFlowDbContext db, CurrentTenant current, CancellationToken cancellationToken) =>
-            Commit(request, db, current, DataImport.CommitMetersAsync, cancellationToken));
+        group.MapPost("/meters", (HttpRequest request, WaterFlowDbContext db, CurrentTenant current, HttpContext http, CancellationToken cancellationToken) =>
+            Commit(request, db, current, http, "Meters", DataImport.CommitMetersAsync, cancellationToken));
         group.MapPost("/readings/preview", (HttpRequest request, WaterFlowDbContext db, CurrentTenant current, CancellationToken cancellationToken) =>
             Preview(request, db, current, DataImport.PreviewReadingsAsync, cancellationToken));
-        group.MapPost("/readings", (HttpRequest request, WaterFlowDbContext db, CurrentTenant current, CancellationToken cancellationToken) =>
-            Commit(request, db, current, DataImport.CommitReadingsAsync, cancellationToken));
+        group.MapPost("/readings", (HttpRequest request, WaterFlowDbContext db, CurrentTenant current, HttpContext http, CancellationToken cancellationToken) =>
+            Commit(request, db, current, http, "Readings", DataImport.CommitReadingsAsync, cancellationToken));
     }
 
     private static async Task<IResult> Status(WaterFlowDbContext db, CurrentTenant current, CancellationToken cancellationToken)
@@ -69,6 +70,8 @@ public static class ImportEndpoints
         HttpRequest request,
         WaterFlowDbContext db,
         CurrentTenant current,
+        HttpContext http,
+        string importKind,
         Func<WaterFlowDbContext, Guid, string, CancellationToken, Task<ImportResult>> commit,
         CancellationToken cancellationToken)
     {
@@ -82,6 +85,17 @@ public static class ImportEndpoints
         var result = await commit(db, current.Id, csv.Text ?? "", cancellationToken);
         if (result.ErrorRows > 0)
             return Results.Json(result, statusCode: StatusCodes.Status400BadRequest);
+
+        await AuditLog.WriteAsync(
+            db,
+            current,
+            http,
+            "Import saved",
+            "import",
+            importKind,
+            importKind,
+            $"{result.SavedRows} saved",
+            cancellationToken);
         return Results.Ok(result);
     }
 

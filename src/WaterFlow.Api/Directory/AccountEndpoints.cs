@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using WaterFlow.Api.Audit;
 using WaterFlow.Api.Auth;
 using WaterFlow.Api.Data;
 
@@ -86,6 +87,7 @@ public static class AccountEndpoints
         UpdateAccountRequest request,
         WaterFlowDbContext db,
         CurrentTenant current,
+        HttpContext http,
         CancellationToken cancellationToken)
     {
         if (DirectoryText.MissingTenant(current) is { } missing)
@@ -131,6 +133,18 @@ public static class AccountEndpoints
             return Results.Json(new ErrorResponse("account_number_in_use"), statusCode: StatusCodes.Status409Conflict);
         }
 
+        await AuditLog.WriteAsync(
+            db,
+            current,
+            http,
+            "Account created",
+            "account",
+            account.Id.ToString(),
+            $"{account.AccountNumber} {account.Name}",
+            null,
+            cancellationToken,
+            account.Id);
+
         var saved = await FindAsync(db, account.Id, cancellationToken);
         return saved is null
             ? Results.NotFound()
@@ -142,6 +156,7 @@ public static class AccountEndpoints
         UpdateAccountRequest request,
         WaterFlowDbContext db,
         CurrentTenant current,
+        HttpContext http,
         CancellationToken cancellationToken)
     {
         if (DirectoryText.MissingTenant(current) is { } missing)
@@ -185,6 +200,18 @@ public static class AccountEndpoints
         {
             return Results.Json(new ErrorResponse("account_number_in_use"), statusCode: StatusCodes.Status409Conflict);
         }
+
+        await AuditLog.WriteAsync(
+            db,
+            current,
+            http,
+            "Account updated",
+            "account",
+            account.Id.ToString(),
+            $"{account.AccountNumber} {account.Name}",
+            null,
+            cancellationToken,
+            account.Id);
 
         var saved = await FindAsync(db, id, cancellationToken);
         return saved is null ? Results.NotFound() : Results.Ok(await MapAsync(db, saved, cancellationToken));

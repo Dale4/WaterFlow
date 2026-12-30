@@ -112,6 +112,10 @@ public static class TenantEndpoints
 
         var memberships = await db.Memberships.Where(membership => membership.TenantId == tenantId).ToListAsync();
         var memberIds = memberships.Select(membership => membership.UserId).Distinct().ToList();
+        var auditEvents = await db.AuditEvents.IgnoreQueryFilters()
+            .Where(item => item.TenantId == tenantId)
+            .ToListAsync();
+        db.AuditEvents.RemoveRange(auditEvents);
         db.Memberships.RemoveRange(memberships);
         db.Tenants.Remove(tenant);
         await db.SaveChangesAsync();

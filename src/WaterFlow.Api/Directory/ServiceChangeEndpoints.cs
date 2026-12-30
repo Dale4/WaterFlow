@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using WaterFlow.Api.Audit;
 using WaterFlow.Api.Auth;
 using WaterFlow.Api.Data;
 
@@ -15,6 +16,7 @@ public static class ServiceChangeEndpoints
         ServiceChangeRequest request,
         WaterFlowDbContext db,
         CurrentTenant current,
+        HttpContext http,
         CancellationToken cancellationToken)
     {
         if (DirectoryText.MissingTenant(current) is { } missing)
@@ -106,6 +108,27 @@ public static class ServiceChangeEndpoints
             }
 
             await transaction.CommitAsync(cancellationToken);
+            var actionLabel = action switch
+            {
+                "transfer" => "Service transferred",
+                "start" => "Service started",
+                _ => "Service stopped"
+            };
+            var detail = previous is not null && opened is not null
+                ? $"{previous.AccountNumber} to {opened.AccountNumber}"
+                : opened?.AccountNumber ?? previous?.AccountNumber;
+            await AuditLog.WriteAsync(
+                db,
+                current,
+                http,
+                actionLabel,
+                "location",
+                location.Id.ToString(),
+                location.LocationCode,
+                detail,
+                cancellationToken,
+                opened?.AccountId ?? previous?.AccountId,
+                location.Id);
             return Results.Ok(new ServiceChangeResponse(location.Id, location.LocationCode, action, previous, opened));
         }
         catch (DbUpdateException)

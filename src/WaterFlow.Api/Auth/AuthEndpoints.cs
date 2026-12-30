@@ -2,6 +2,7 @@ using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using WaterFlow.Api.Audit;
 using WaterFlow.Api.Data;
 using WaterFlow.Api.Identity;
 
@@ -28,7 +29,9 @@ public static class AuthEndpoints
         SignInManager<ApplicationUser> signIn,
         WaterFlowDbContext db,
         CurrentTenant currentTenant,
-        JwtTokenService tokens)
+        JwtTokenService tokens,
+        HttpContext http,
+        CancellationToken cancellationToken)
     {
         if (string.IsNullOrWhiteSpace(request.Email) || string.IsNullOrWhiteSpace(request.Password))
             return Unauthorized("invalid_credentials");
@@ -58,12 +61,30 @@ public static class AuthEndpoints
         if (membership is null)
             return Unauthorized("invalid_credentials");
 
-        return TenantLogin(tokens, user, membership);
+        return await TenantLogin(tokens, user, membership, db, http, cancellationToken);
     }
 
-    private static IResult TenantLogin(JwtTokenService tokens, ApplicationUser user, Membership membership)
+    private static async Task<IResult> TenantLogin(
+        JwtTokenService tokens,
+        ApplicationUser user,
+        Membership membership,
+        WaterFlowDbContext db,
+        HttpContext http,
+        CancellationToken cancellationToken)
     {
         var (token, expiresAt) = tokens.Create(user, membership);
+        await AuditLog.WriteAsync(
+            db,
+            membership.TenantId,
+            user.Id,
+            user.Email ?? "",
+            http.TraceIdentifier,
+            "Signed in",
+            "user",
+            user.Id,
+            user.Email ?? user.Id,
+            null,
+            cancellationToken);
         return Results.Ok(new LoginResponse(token, expiresAt, membership.TenantId, membership.Role.ToString(), null));
     }
 
@@ -130,7 +151,9 @@ public static class AuthEndpoints
         CreateUserRequest request,
         ClaimsPrincipal principal,
         UserManager<ApplicationUser> users,
-        WaterFlowDbContext db)
+        WaterFlowDbContext db,
+        HttpContext http,
+        CancellationToken cancellationToken)
     {
         if (!TryGetTenantId(principal, out var tenantId))
             return Results.Unauthorized();
@@ -155,6 +178,18 @@ public static class AuthEndpoints
             Role = role
         });
         await db.SaveChangesAsync();
+        await AuditLog.WriteAsync(
+            db,
+            tenantId,
+            principal.FindFirst(JwtRegisteredClaimNames.Sub)?.Value ?? "",
+            principal.FindFirst(JwtRegisteredClaimNames.Email)?.Value ?? "",
+            http.TraceIdentifier,
+            "User created",
+            "user",
+            user.Id,
+            user.Email ?? user.Id,
+            role.ToString(),
+            cancellationToken);
 
         return Results.Created($"/auth/users/{user.Id}", new CreatedUserResponse(user.Id, user.Email, tenantId, role.ToString()));
     }
@@ -164,7 +199,9 @@ public static class AuthEndpoints
         SetPasswordRequest request,
         ClaimsPrincipal principal,
         UserManager<ApplicationUser> users,
-        WaterFlowDbContext db)
+        WaterFlowDbContext db,
+        HttpContext http,
+        CancellationToken cancellationToken)
     {
         if (!TryGetTenantId(principal, out var tenantId))
             return Results.Unauthorized();
@@ -185,6 +222,19 @@ public static class AuthEndpoints
         var result = await users.ResetPasswordAsync(user, token, request.NewPassword);
         if (!result.Succeeded)
             return Results.Json(new ErrorResponse("invalid_password"), statusCode: StatusCodes.Status400BadRequest);
+
+        await AuditLog.WriteAsync(
+            db,
+            tenantId,
+            principal.FindFirst(JwtRegisteredClaimNames.Sub)?.Value ?? "",
+            principal.FindFirst(JwtRegisteredClaimNames.Email)?.Value ?? "",
+            http.TraceIdentifier,
+            "Password set",
+            "user",
+            user.Id,
+            user.Email ?? user.Id,
+            null,
+            cancellationToken);
 
         return Results.NoContent();
     }

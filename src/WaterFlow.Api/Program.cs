@@ -1,4 +1,5 @@
 using WaterFlow.Api;
+using WaterFlow.Api.Audit;
 using WaterFlow.Api.Auth;
 using WaterFlow.Api.Data;
 using WaterFlow.Api.Directory;
@@ -56,6 +57,7 @@ app.MapReadingEndpoints();
 app.MapDashboardEndpoints();
 app.MapNetworkEndpoints();
 app.MapDocumentEndpoints();
+app.MapAuditEndpoints();
 
 await DatabaseStartup.ApplyAsync(app);
 
