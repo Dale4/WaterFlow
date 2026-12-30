@@ -19,6 +19,7 @@ public static class AuthEndpoints
         group.MapPost("/reset-password", ResetPassword);
         group.MapGet("/me", Me).RequireAuthorization();
         group.MapPost("/change-password", ChangePassword).RequireAuthorization();
+        group.MapGet("/users", ListUsers).RequireAuthorization("Operator");
         group.MapPost("/users", CreateUser).RequireAuthorization("Operator");
         group.MapPost("/users/{userId}/password", SetPassword).RequireAuthorization("Operator");
     }
@@ -73,6 +74,8 @@ public static class AuthEndpoints
         CancellationToken cancellationToken)
     {
         var (token, expiresAt) = tokens.Create(user, membership);
+        membership.LastSignedInAt = DateTimeOffset.UtcNow;
+        await db.SaveChangesAsync(cancellationToken);
         await AuditLog.WriteAsync(
             db,
             membership.TenantId,
@@ -145,6 +148,39 @@ public static class AuthEndpoints
             return Results.Json(new ErrorResponse("password_change_failed"), statusCode: StatusCodes.Status400BadRequest);
 
         return Results.NoContent();
+    }
+
+    private static async Task<IResult> ListUsers(
+        ClaimsPrincipal principal,
+        WaterFlowDbContext db,
+        CancellationToken cancellationToken)
+    {
+        if (!TryGetTenantId(principal, out var tenantId))
+            return Results.Unauthorized();
+
+        var memberships = await db.Memberships.AsNoTracking()
+            .Include(membership => membership.User)
+            .Where(membership =>
+                membership.TenantId == tenantId
+                && membership.Role != MemberRole.Homeowner)
+            .ToListAsync(cancellationToken);
+
+        var now = DateTimeOffset.UtcNow;
+        var rows = memberships
+            .OrderBy(membership => membership.User.Email, StringComparer.OrdinalIgnoreCase)
+            .Select(membership =>
+            {
+                var locked = membership.User.LockoutEnd is { } lockoutEnd && lockoutEnd > now;
+                return new TenantUserResponse(
+                    membership.UserId,
+                    membership.User.Email ?? "",
+                    membership.Role.ToString(),
+                    membership.LastSignedInAt,
+                    locked ? "Locked" : "Active");
+            })
+            .ToArray();
+
+        return Results.Ok(rows);
     }
 
     private static async Task<IResult> CreateUser(
@@ -277,3 +313,10 @@ public sealed record CreateUserRequest(string Email, string Password, string Rol
 public sealed record CreatedUserResponse(string Id, string? Email, Guid TenantId, string Role);
 
 public sealed record SetPasswordRequest(string NewPassword);
+
+public sealed record TenantUserResponse(
+    string Id,
+    string Email,
+    string Role,
+    DateTimeOffset? LastSignedInAt,
+    string Status);

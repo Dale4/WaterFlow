@@ -1206,6 +1206,20 @@ form.reading-entry.large .dial-input {
   font-size: 0.9em;
 }
 
+.settings-panels {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+  gap: 0.75rem;
+  margin-top: 1rem;
+}
+
+button.linkish {
+  background: transparent;
+  color: #1f6b4a;
+  padding: 0;
+  font-weight: 600;
+}
+
 .tiles {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
