@@ -5,6 +5,7 @@ import { useAuth } from '../auth/auth-context.ts'
 import { canAccessConsole } from '../auth/roles.ts'
 import { readHost } from '../host.ts'
 import { opsHome } from '../ops/paths.ts'
+import { PasswordInput } from './PasswordInput.tsx'
 
 const errorText: Record<string, string> = {
   invalid_credentials: 'The email or password did not match.',
@@ -99,17 +100,14 @@ export function LoginPage({ staff = false }: { staff?: boolean }) {
           onChange={(event) => setEmail(event.target.value)}
         />
       </label>
-      <label>
-        Password
-        <input
-          type="password"
-          name="password"
-          autoComplete="current-password"
-          value={password}
-          required
-          onChange={(event) => setPassword(event.target.value)}
-        />
-      </label>
+      <PasswordInput
+        label="Password"
+        name="password"
+        autoComplete="current-password"
+        value={password}
+        required
+        onChange={setPassword}
+      />
       {error ? (
         <p className="error" role="alert">
           {error}
