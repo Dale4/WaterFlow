@@ -239,11 +239,10 @@ export function SettingsPage() {
           <p className="hint">No staff accounts yet.</p>
         ) : (
           <ResultTable
-            columns={['User', 'Email', 'Role', 'Last sign-in', 'Status', 'Actions']}
+            columns={['User', 'Role', 'Last sign-in', 'Status', 'Actions']}
             rows={users.map((user) => ({
               key: user.id,
               cells: [
-                user.email,
                 user.email,
                 roleLabel(user.role),
                 formatSignIn(user.lastSignedInAt),
