@@ -294,7 +294,9 @@ export default function App() {
               element={
                 <RequireTenantHost>
                   <RequireConsole>
-                    <SettingsPage />
+                    <RequireSection section="settings">
+                      <SettingsPage />
+                    </RequireSection>
                   </RequireConsole>
                 </RequireTenantHost>
               }

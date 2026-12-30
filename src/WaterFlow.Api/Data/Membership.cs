@@ -15,4 +15,6 @@ public class Membership
     public Tenant Tenant { get; set; } = null!;
 
     public MemberRole Role { get; set; }
+
+    public DateTimeOffset? LastSignedInAt { get; set; }
 }
