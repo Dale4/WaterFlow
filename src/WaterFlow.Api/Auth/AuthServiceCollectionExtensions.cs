@@ -56,6 +56,9 @@ public static class AuthServiceCollectionExtensions
                 nameof(MemberRole.BillingClerk)));
             options.AddPolicy("TenantRead", policy =>
                 policy.RequireAuthenticatedUser().RequireClaim(AuthClaimTypes.TenantId));
+            options.AddPolicy("NetworkRead", policy => policy.RequireRole(
+                nameof(MemberRole.Operator),
+                nameof(MemberRole.Board)));
             options.AddPolicy("PlatformAdmin", policy =>
                 policy.RequireAuthenticatedUser().RequireClaim(AuthClaimTypes.PlatformRole, AuthClaimTypes.PlatformAdmin));
         });
