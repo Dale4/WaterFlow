@@ -1,5 +1,17 @@
 import { ApiError, apiFetch, readErrorCode } from './client.ts'
 
+export type AccountListLocation = {
+  serviceLocationId: number
+  locationCode: string
+  streetAddress: string | null
+  unit: string | null
+  city: string | null
+  state: string | null
+  zip: string | null
+  locationType: string
+  meterSerial: string | null
+}
+
 export type AccountListItem = {
   id: number
   accountNumber: string
@@ -9,6 +21,13 @@ export type AccountListItem = {
   mailingState: string | null
   mailingZip: string | null
   status: string
+  currentLocations: AccountListLocation[]
+}
+
+export type AccountParty = {
+  accountId: number
+  accountNumber: string
+  name: string
 }
 
 export type AccountLocationLink = {
@@ -22,6 +41,10 @@ export type AccountLocationLink = {
   status: string
   startDate: string
   endDate: string | null
+  startReading: number | null
+  endReading: number | null
+  previousAccount: AccountParty | null
+  nextAccount: AccountParty | null
 }
 
 export type AccountDetail = {
@@ -80,6 +103,18 @@ export type AccountServiceLink = {
   name: string
   startDate: string
   endDate: string | null
+  startReading: number | null
+  endReading: number | null
+}
+
+export type MeterInstallationHistory = {
+  id: number
+  meterId: number
+  serialNo: string
+  startAt: string
+  endAt: string | null
+  installReading: number | null
+  finalReading: number | null
 }
 
 export type ServiceLocationDetail = {
@@ -96,9 +131,13 @@ export type ServiceLocationDetail = {
   route: string | null
   currentAccount: AccountServiceLink | null
   pastAccounts: AccountServiceLink[]
+  meterInstallations: MeterInstallationHistory[]
 }
 
-export type ServiceLocationInput = Omit<ServiceLocationDetail, 'id' | 'currentAccount' | 'pastAccounts'>
+export type ServiceLocationInput = Omit<
+  ServiceLocationDetail,
+  'id' | 'currentAccount' | 'pastAccounts' | 'meterInstallations'
+>
 
 export type ServiceAction = 'transfer' | 'start' | 'stop'
 
@@ -206,8 +245,16 @@ export function formatWhen(value: string | null | undefined) {
   return value.slice(0, 10)
 }
 
-export function listAccounts(token: string, query: string) {
-  return readJson<AccountListItem[]>(withQuery('/accounts', query), token)
+export function formatReading(value: number | null | undefined) {
+  return value == null ? '—' : String(value)
+}
+
+export function listAccounts(token: string, query: string, status = '') {
+  return readJson<AccountListItem[]>(accountsQuery(query, status), token)
+}
+
+export function createAccount(token: string, body: AccountInput) {
+  return sendJson<AccountDetail>('/accounts', token, 'POST', body)
 }
 
 export function getAccount(token: string, id: number) {
@@ -245,6 +292,20 @@ export function changeService(token: string, body: ServiceChangeInput) {
 function withQuery(path: string, query: string) {
   const term = query.trim()
   return term.length === 0 ? path : `${path}?q=${encodeURIComponent(term)}`
+}
+
+function accountsQuery(query: string, status: string) {
+  const params = new URLSearchParams()
+  const term = query.trim()
+  if (term.length > 0) {
+    params.set('q', term)
+  }
+  const filter = status.trim()
+  if (filter.length > 0 && filter.toLowerCase() !== 'all') {
+    params.set('status', filter)
+  }
+  const encoded = params.toString()
+  return encoded.length === 0 ? '/accounts' : `/accounts?${encoded}`
 }
 
 async function readJson<T>(path: string, token: string): Promise<T> {

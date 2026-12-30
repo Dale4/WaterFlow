@@ -7,6 +7,7 @@ export const opsPaths = {
   metersRoute: '/ops/meters/route',
   metersImport: '/ops/meters/import',
   accounts: '/ops/accounts',
+  accountNew: '/ops/accounts/new',
   account: (id: number | string) => `/ops/accounts/${id}`,
   locations: '/ops/locations',
   locationNew: '/ops/locations/new',

@@ -195,6 +195,8 @@ public static class ServiceLocationEndpoints
             .AsNoTracking()
             .Include(location => location.AccountServices)
             .ThenInclude(link => link.Account)
+            .Include(location => location.MeterInstallations)
+            .ThenInclude(installation => installation.Meter)
             .SingleOrDefaultAsync(location => location.Id == id, cancellationToken);
     }
 
@@ -212,6 +214,19 @@ public static class ServiceLocationEndpoints
             .Select(MapLink)
             .ToList();
 
+        var meters = location.MeterInstallations
+            .OrderByDescending(installation => installation.EndAt == null)
+            .ThenByDescending(installation => installation.StartAt)
+            .Select(installation => new MeterInstallationHistory(
+                installation.Id,
+                installation.MeterId,
+                installation.Meter.SerialNo,
+                installation.StartAt,
+                installation.EndAt,
+                installation.InstallReading,
+                installation.FinalReading))
+            .ToList();
+
         return new ServiceLocationDetailResponse(
             location.Id,
             location.LocationCode,
@@ -225,11 +240,19 @@ public static class ServiceLocationEndpoints
             location.Apn,
             location.Route,
             current is null ? null : MapLink(current),
-            past);
+            past,
+            meters);
     }
 
     private static AccountServiceLink MapLink(AccountService link) =>
-        new(link.AccountId, link.Account.AccountNumber, link.Account.Name, link.StartDate, link.EndDate);
+        new(
+            link.AccountId,
+            link.Account.AccountNumber,
+            link.Account.Name,
+            link.StartDate,
+            link.EndDate,
+            link.StartReading,
+            link.EndReading);
 }
 
 public sealed record ServiceLocationListItem(
@@ -250,7 +273,18 @@ public sealed record AccountServiceLink(
     string AccountNumber,
     string Name,
     DateOnly StartDate,
-    DateOnly? EndDate);
+    DateOnly? EndDate,
+    decimal? StartReading,
+    decimal? EndReading);
+
+public sealed record MeterInstallationHistory(
+    long Id,
+    long MeterId,
+    string SerialNo,
+    DateTimeOffset StartAt,
+    DateTimeOffset? EndAt,
+    decimal? InstallReading,
+    decimal? FinalReading);
 
 public sealed record ServiceLocationDetailResponse(
     long Id,
@@ -265,7 +299,8 @@ public sealed record ServiceLocationDetailResponse(
     string? Apn,
     string? Route,
     AccountServiceLink? CurrentAccount,
-    IReadOnlyList<AccountServiceLink> PastAccounts);
+    IReadOnlyList<AccountServiceLink> PastAccounts,
+    IReadOnlyList<MeterInstallationHistory> MeterInstallations);
 
 public sealed record UpdateServiceLocationRequest(
     string? LocationCode,
