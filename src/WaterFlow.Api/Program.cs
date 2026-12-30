@@ -53,6 +53,8 @@ app.MapServiceLocationEndpoints();
 app.MapMeterEndpoints();
 app.MapServiceChangeEndpoints();
 app.MapReadingEndpoints();
+app.MapDashboardEndpoints();
+app.MapNetworkEndpoints();
 app.MapDocumentEndpoints();
 
 await DatabaseStartup.ApplyAsync(app);

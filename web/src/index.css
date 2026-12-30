@@ -1189,6 +1189,97 @@ form.reading-entry.large .dial-input {
   background: #fff;
 }
 
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+  gap: 0.75rem;
+  margin-bottom: 1rem;
+}
+
+.tile {
+  padding: 0.85rem 1rem;
+  border: 1px solid #d9dce2;
+  border-radius: 10px;
+  background: #fff;
+}
+
+.tile strong {
+  display: block;
+  font-size: 1.45rem;
+  margin: 0.2rem 0;
+}
+
+.dash-panels {
+  display: grid;
+  gap: 0.75rem;
+  margin-bottom: 1rem;
+}
+
+.panel {
+  border: 1px solid #d9dce2;
+  border-radius: 10px;
+  background: #fff;
+  padding: 0.85rem 1rem 1rem;
+  margin-bottom: 1rem;
+}
+
+.panel-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.75rem;
+  margin-bottom: 0.65rem;
+}
+
+.panel-head h2 {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.attention-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.55rem;
+}
+
+.attention-list li {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.75rem;
+  align-items: flex-start;
+}
+
+.tag {
+  color: #9a6700;
+  white-space: nowrap;
+}
+
+.bars {
+  display: flex;
+  align-items: flex-end;
+  gap: 0.65rem;
+  min-height: 7rem;
+}
+
+.bars .bar {
+  flex: 1 1 0;
+  text-align: center;
+}
+
+.bars .col {
+  width: 100%;
+  min-height: 4px;
+  background: #c5d0d6;
+  border-radius: 4px 4px 0 0;
+  margin: 0.25rem 0;
+}
+
+.bars .col.now {
+  background: #0f8b8d;
+}
+
 .route-layout {
   display: flex;
   gap: 1rem;
