@@ -12,6 +12,9 @@ export type ImportResult = {
   errorRows: number
   savedRows: number
   errors: ImportRowError[]
+  newRows: number
+  matchedRows: number
+  conflictRows: number
 }
 
 export type ImportStatus = {
@@ -53,9 +56,15 @@ export function importErrorMessage(error: unknown): string {
 }
 
 export function previewSummary(result: ImportResult) {
-  const good = result.goodRows === 1 ? '1 row is good' : `${result.goodRows} rows are good`
-  const bad = result.errorRows === 1 ? '1 has an error' : `${result.errorRows} have errors`
-  return `${good}, ${bad}.`
+  const created = result.newRows === 1 ? '1 new' : `${result.newRows} new`
+  const matched = result.matchedRows === 1 ? '1 matched' : `${result.matchedRows} matched`
+  const conflicts = result.conflictRows === 1 ? '1 conflict' : `${result.conflictRows} conflicts`
+  const otherErrors = Math.max(0, result.errorRows - result.conflictRows)
+  if (otherErrors === 0) {
+    return `${created}, ${matched}, ${conflicts}.`
+  }
+  const bad = otherErrors === 1 ? '1 has an error' : `${otherErrors} have errors`
+  return `${created}, ${matched}, ${conflicts}, ${bad}.`
 }
 
 export function getImportStatus(token: string) {
@@ -103,5 +112,12 @@ async function readImport(response: Response): Promise<ImportResult> {
 }
 
 function isImportResult(body: unknown): body is ImportResult {
-  return Boolean(body && typeof body === 'object' && 'goodRows' in body && 'errorRows' in body && 'errors' in body)
+  if (!body || typeof body !== 'object' || !('goodRows' in body) || !('errorRows' in body) || !('errors' in body)) {
+    return false
+  }
+  const result = body as ImportResult
+  result.newRows = result.newRows ?? result.goodRows
+  result.matchedRows = result.matchedRows ?? 0
+  result.conflictRows = result.conflictRows ?? 0
+  return true
 }

@@ -133,6 +133,31 @@ public class ImportIntegrationTests : IClassFixture<WaterFlowApiFactory>
     }
 
     [Fact]
+    public async Task CommitAccounts_WhenSameRowsExist_SkipsMatchedAndSavesNew()
+    {
+        var (tenantId, token) = await SignInAsync();
+        Assert.Equal(HttpStatusCode.OK, (await UploadAsync(token, "/imports/accounts", AccountRow("NA-1", "Ada"))).StatusCode);
+
+        var csv = AccountHeader + "\nNA-1,Ada,,,,,,,,,Active,,\nNA-2,Bea,,,,,,,,,Active,,\n";
+        var preview = await UploadAsync(token, "/imports/accounts/preview", csv);
+        var previewResult = await ReadResultAsync(preview);
+        Assert.Equal(HttpStatusCode.OK, preview.StatusCode);
+        Assert.Equal(1, previewResult.NewRows);
+        Assert.Equal(1, previewResult.MatchedRows);
+        Assert.Equal(0, previewResult.ConflictRows);
+        Assert.Equal(0, previewResult.ErrorRows);
+
+        var response = await UploadAsync(token, "/imports/accounts", csv);
+        var result = await ReadResultAsync(response);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal(1, result.SavedRows);
+        Assert.Equal(2, await CountAsync<Account>(tenantId));
+        Assert.Equal("Ada", (await FindAccountAsync(tenantId, "NA-1")).Name);
+        Assert.Equal("Bea", (await FindAccountAsync(tenantId, "NA-2")).Name);
+    }
+
+    [Fact]
     public async Task CommitServiceLocations_BeforeAccounts_SavesMappedFields()
     {
         var (tenantId, token) = await SignInAsync();
@@ -469,7 +494,7 @@ public class ImportIntegrationTests : IClassFixture<WaterFlowApiFactory>
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         Assert.Equal(0, result.SavedRows);
         Assert.Contains(result.Errors, error =>
-            error.Row == 2 && error.Message.Contains("Serial number ex-10001 for zenner already exists.", StringComparison.Ordinal));
+            error.Row == 2 && error.Message.Contains("Serial number ex-10001 for zenner already exists with different details.", StringComparison.Ordinal));
         Assert.Equal(1, await CountAsync<Meter>(tenantId));
         Assert.Equal(1, await CountAsync<MeterInstallation>(tenantId));
     }
@@ -653,9 +678,36 @@ public class ImportIntegrationTests : IClassFixture<WaterFlowApiFactory>
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         Assert.Equal(0, result.SavedRows);
-        Assert.Contains("already has a reading on 2026-05-15", result.Errors[0].Message, StringComparison.Ordinal);
+        Assert.Contains("already has a different reading on 2026-05-15", result.Errors[0].Message, StringComparison.Ordinal);
+        Assert.Equal(1, result.ConflictRows);
         Assert.Equal(1, await CountAsync<Reading>(tenantId));
         Assert.Equal(1000m, await RegisterAsync(tenantId));
+    }
+
+    [Fact]
+    public async Task CommitReadings_WhenSameReadingExists_SkipsMatchedAndSavesNew()
+    {
+        var (tenantId, token) = await SignInAsync();
+        await SaveMeterAsync(token, "LOC-001", "2020-01-01");
+        Assert.Equal(HttpStatusCode.OK, (await UploadAsync(token, "/imports/readings", ReadingFile(
+            "LOC-001,2026-05-15,1000,cubic feet,regular,import,valid,,"))).StatusCode);
+
+        var csv = ReadingFile(
+            "LOC-001,5/15/2026,1000,cubic feet,regular,import,valid,,",
+            "LOC-001,2026-06-15,3000,cubic feet,regular,import,valid,,");
+        var preview = await UploadAsync(token, "/imports/readings/preview", csv);
+        var previewResult = await ReadResultAsync(preview);
+        Assert.Equal(HttpStatusCode.OK, preview.StatusCode);
+        Assert.Equal(1, previewResult.NewRows);
+        Assert.Equal(1, previewResult.MatchedRows);
+        Assert.Equal(0, previewResult.ConflictRows);
+
+        var response = await UploadAsync(token, "/imports/readings", csv);
+        var result = await ReadResultAsync(response);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal(1, result.SavedRows);
+        Assert.Equal(2, await CountAsync<Reading>(tenantId));
     }
 
     private async Task SaveMeterAsync(string token, string code, string installDate, string multiplier = "1")

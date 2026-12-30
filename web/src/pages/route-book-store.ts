@@ -44,6 +44,7 @@ type KeepInput = {
   readDate: string
   serviceLocationId: number
   registerValue: number
+  readType: 'regular' | 'estimated' | 'no_access' | 'meter_broken'
   readerNote: string | null
   lastRegister: number | null
   registerDigits: number | null
@@ -85,6 +86,10 @@ export function loadRouteBookQueued(input: LoadInput) {
 
 export function keepReadingQueued(input: KeepInput) {
   return enqueue(() => keepReading(input))
+}
+
+export function syncRouteBookQueued(token: string, tenantId: string) {
+  return enqueue(() => sendPending(token, tenantId))
 }
 
 async function loadRouteBook(input: LoadInput): Promise<RouteBookView> {
@@ -166,21 +171,20 @@ async function keepReading(input: KeepInput) {
     return existing
   }
 
-  const assessment = assessReading(
-    input.registerValue,
-    input.lastRegister,
-    input.registerDigits,
-    input.recentHigh,
-  )
+  const skipAssess = input.readType === 'no_access' || input.readType === 'meter_broken'
+  const assessment = skipAssess
+    ? { warnings: [] as ReturnType<typeof assessReading>['warnings'] }
+    : assessReading(input.registerValue, input.lastRegister, input.registerDigits, input.recentHigh)
   const record: RouteCapture = {
     tenantId: input.tenantId,
     route: input.route,
     serviceLocationId: input.serviceLocationId,
     readDate: input.readDate,
     registerValue: input.registerValue,
+    readType: input.readType,
     readerNote: input.readerNote,
     createdAt: new Date().toISOString(),
-    status: assessment.warnings.length > 0 ? 'suspect' : 'valid',
+    status: skipAssess ? input.readType : assessment.warnings.length > 0 ? 'suspect' : 'valid',
     warnings: assessment.warnings,
     disposition: 'pending',
   }
@@ -201,9 +205,10 @@ async function sendPending(token: string, tenantId: string) {
       const result = await createReading(token, {
         serviceLocationId: item.serviceLocationId,
         readDate: item.readDate,
-        registerValue: item.registerValue,
+        registerValue: item.readType === 'no_access' || item.readType === 'meter_broken' ? null : item.registerValue,
         readerNote: item.readerNote,
         source: 'route',
+        readType: item.readType ?? 'regular',
       })
       await deleteCapture(item.id)
       created.push(result)

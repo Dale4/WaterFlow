@@ -232,6 +232,65 @@ public class ReadingIntegrationTests : IClassFixture<WaterFlowApiFactory>
     }
 
     [Fact]
+    public async Task CycleList_ShowsOneRowPerMeterWithUsageAndUnread()
+    {
+        var (_, token, _) = await SignInAsync();
+        await SaveMeterAsync(token, "LOC-001", "1");
+        await SaveMeterAsync(token, "LOC-002", "1");
+        var today = await TodayAsync(token);
+        var thisMonth = new DateOnly(today.Year, today.Month, 1);
+        await ImportReadingAsync(token, "LOC-001", thisMonth.AddMonths(-2).ToString("yyyy-MM-dd"), 100);
+        await ImportReadingAsync(token, "LOC-001", thisMonth.AddMonths(-1).ToString("yyyy-MM-dd"), 140);
+        await ImportReadingAsync(token, "LOC-001", today.ToString("yyyy-MM-dd"), 175);
+
+        var response = await _client.SendAsync(Authorized(token, HttpMethod.Get, "/readings/cycle"));
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var body = await response.Content.ReadFromJsonAsync<ReadingCycleResponse>();
+        Assert.NotNull(body);
+        Assert.Equal(2, body.Rows.Count);
+
+        var read = Assert.Single(body.Rows, row => row.LocationCode == "LOC-001");
+        Assert.Equal(100m, read.Previous2Register);
+        Assert.Equal(140m, read.Previous1Register);
+        Assert.Equal(175m, read.CurrentRegister);
+        Assert.Equal(35m, read.Usage);
+        Assert.Equal("Import", read.Source);
+        Assert.Equal("Read", read.Status);
+
+        var unread = Assert.Single(body.Rows, row => row.LocationCode == "LOC-002");
+        Assert.Null(unread.CurrentRegister);
+        Assert.Equal("Unread", unread.Status);
+
+        var unreadOnly = await _client.SendAsync(Authorized(token, HttpMethod.Get, "/readings/cycle?status=Unread"));
+        var unreadBody = await unreadOnly.Content.ReadFromJsonAsync<ReadingCycleResponse>();
+        Assert.NotNull(unreadBody);
+        Assert.Equal("LOC-002", Assert.Single(unreadBody.Rows).LocationCode);
+
+        var (_, other, _) = await SignInAsync();
+        var isolated = await _client.SendAsync(Authorized(other, HttpMethod.Get, "/readings/cycle"));
+        var isolatedBody = await isolated.Content.ReadFromJsonAsync<ReadingCycleResponse>();
+        Assert.NotNull(isolatedBody);
+        Assert.Empty(isolatedBody.Rows);
+    }
+
+    [Fact]
+    public async Task CreateReading_NoAccess_DoesNotRequireADialValue()
+    {
+        var (_, token, _) = await SignInAsync();
+        var locationId = await SaveMeterAsync(token, "LOC-001", "1");
+        var today = await TodayAsync(token);
+
+        var response = await SendJsonAsync(token, "/readings", new CreateReadingRequest(locationId, today, null, "lid buried", "route", "no_access"));
+        var created = await ReadBodyAsync(response);
+        Assert.Equal("no_access", created.Status);
+
+        var cycle = await _client.SendAsync(Authorized(token, HttpMethod.Get, "/readings/cycle"));
+        var body = await cycle.Content.ReadFromJsonAsync<ReadingCycleResponse>();
+        Assert.NotNull(body);
+        Assert.Equal("No access", Assert.Single(body.Rows).Status);
+    }
+
+    [Fact]
     public async Task RouteWalk_RequiresAWriterToSave()
     {
         var (_, writer, _) = await SignInAsync();

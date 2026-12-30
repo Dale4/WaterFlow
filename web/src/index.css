@@ -395,6 +395,11 @@ button.danger {
   margin-top: 0.85rem;
 }
 
+.preview-groups {
+  margin: 0;
+  padding-left: 1.2rem;
+}
+
 .preview-summary,
 .saved {
   margin: 0;
@@ -1213,6 +1218,32 @@ form.reading-entry.large .dial-input {
 
 .route-current {
   flex: 1 1 300px;
+}
+
+.route-months {
+  display: flex;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.route-months > div {
+  flex: 1 1 7rem;
+  padding: 0.55rem 0.7rem;
+  border-radius: 8px;
+  background: #f5f6f8;
+}
+
+.progress {
+  height: 6px;
+  background: #e3e6ea;
+  border-radius: 3px;
+  margin: 0.35rem 0 0.75rem;
+}
+
+.progress > div {
+  height: 6px;
+  background: #0f8b8d;
+  border-radius: 3px;
 }
 
 @media (max-width: 40rem) {
