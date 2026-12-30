@@ -92,7 +92,9 @@ public static class DataImport
         CancellationToken cancellationToken)
     {
         var evaluated = await project();
-        if (evaluated.Result.Errors.Count > 0 || evaluated.Rows.Count == 0)
+        if (evaluated.Result.Errors.Count > 0)
+            return evaluated.Result;
+        if (evaluated.Rows.Count == 0)
             return evaluated.Result;
 
         add(evaluated.Rows);
@@ -142,12 +144,13 @@ public static class DataImport
         var openedColumn = Column(map, "OpenedDate");
         var closedColumn = Column(map, "ClosedDate");
 
-        var existing = new HashSet<string>(
-            await db.Accounts.AsNoTracking().Select(account => account.AccountNumber).ToListAsync(cancellationToken),
-            StringComparer.OrdinalIgnoreCase);
+        var existing = await db.Accounts.AsNoTracking().ToListAsync(cancellationToken);
+        var existingByNumber = existing.ToDictionary(account => account.AccountNumber, StringComparer.OrdinalIgnoreCase);
         var seen = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
         var rows = new List<Account>();
         var errors = new List<ImportRowError>();
+        var matched = 0;
+        var conflicts = 0;
 
         foreach (var row in table.Rows)
         {
@@ -186,17 +189,9 @@ public static class DataImport
             {
                 if (!seen.TryAdd(number, row.LineNumber))
                     problems.Add($"Account number {number} is already used on row {seen[number]}.");
-                else if (existing.Contains(number))
-                    problems.Add($"Account number {number} already exists.");
             }
 
-            if (problems.Count > 0)
-            {
-                errors.Add(new ImportRowError(row.LineNumber, string.Join(' ', problems)));
-                continue;
-            }
-
-            rows.Add(new Account
+            var incoming = new Account
             {
                 TenantId = tenantId,
                 AccountNumber = number,
@@ -212,10 +207,30 @@ public static class DataImport
                 Status = status,
                 OpenedDate = opened,
                 ClosedDate = closed
-            });
+            };
+
+            if (problems.Count == 0 && existingByNumber.TryGetValue(number, out var stored))
+            {
+                if (SameAccount(stored, incoming))
+                {
+                    matched++;
+                    continue;
+                }
+
+                problems.Add($"Account number {number} already exists with different details.");
+                conflicts++;
+            }
+
+            if (problems.Count > 0)
+            {
+                errors.Add(new ImportRowError(row.LineNumber, string.Join(' ', problems)));
+                continue;
+            }
+
+            rows.Add(incoming);
         }
 
-        return new Evaluated<Account>(Preview(rows.Count, errors), rows);
+        return new Evaluated<Account>(Preview(rows.Count, matched, conflicts, errors), rows);
     }
 
     private static async Task<Evaluated<ServiceLocation>> ProjectServiceLocationsAsync(
@@ -248,12 +263,13 @@ public static class DataImport
         var stateColumn = Column(map, "State");
         var zipColumn = Column(map, "ZipCode", "Zip");
 
-        var existing = new HashSet<string>(
-            await db.ServiceLocations.AsNoTracking().Select(location => location.LocationCode).ToListAsync(cancellationToken),
-            StringComparer.OrdinalIgnoreCase);
+        var existing = await db.ServiceLocations.AsNoTracking().ToListAsync(cancellationToken);
+        var existingByCode = existing.ToDictionary(location => location.LocationCode, StringComparer.OrdinalIgnoreCase);
         var seen = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
         var rows = new List<ServiceLocation>();
         var errors = new List<ImportRowError>();
+        var matched = 0;
+        var conflicts = 0;
 
         foreach (var row in table.Rows)
         {
@@ -272,17 +288,9 @@ public static class DataImport
             {
                 if (!seen.TryAdd(number, row.LineNumber))
                     problems.Add($"Location number {number} is already used on row {seen[number]}.");
-                else if (existing.Contains(number))
-                    problems.Add($"Location number {number} already exists.");
             }
 
-            if (problems.Count > 0)
-            {
-                errors.Add(new ImportRowError(row.LineNumber, string.Join(' ', problems)));
-                continue;
-            }
-
-            rows.Add(new ServiceLocation
+            var incoming = new ServiceLocation
             {
                 TenantId = tenantId,
                 LocationCode = number,
@@ -294,10 +302,30 @@ public static class DataImport
                 City = NullIfEmpty(Cell(row, cityColumn)),
                 State = NullIfEmpty(Cell(row, stateColumn)),
                 Zip = NullIfEmpty(Cell(row, zipColumn))
-            });
+            };
+
+            if (problems.Count == 0 && existingByCode.TryGetValue(number, out var stored))
+            {
+                if (SameLocation(stored, incoming))
+                {
+                    matched++;
+                    continue;
+                }
+
+                problems.Add($"Location number {number} already exists with different details.");
+                conflicts++;
+            }
+
+            if (problems.Count > 0)
+            {
+                errors.Add(new ImportRowError(row.LineNumber, string.Join(' ', problems)));
+                continue;
+            }
+
+            rows.Add(incoming);
         }
 
-        return new Evaluated<ServiceLocation>(Preview(rows.Count, errors), rows);
+        return new Evaluated<ServiceLocation>(Preview(rows.Count, matched, conflicts, errors), rows);
     }
 
     private static async Task<Evaluated<AccountService>> ProjectAccountServicesAsync(
@@ -332,19 +360,22 @@ public static class DataImport
             .ToListAsync(cancellationToken);
         var accounts = KeyMap(accountRows.Select(row => (row.Id, row.AccountNumber)));
         var locations = KeyMap(locationRows.Select(row => (row.Id, row.LocationCode)));
-        var openLocations = new HashSet<string>(
-            await (
-                from service in db.AccountServices.AsNoTracking()
-                join location in db.ServiceLocations.AsNoTracking()
-                    on service.ServiceLocationId equals location.Id
-                where service.EndDate == null
-                select location.LocationCode
-            ).ToListAsync(cancellationToken),
-            StringComparer.OrdinalIgnoreCase);
+        var openServices = await (
+            from service in db.AccountServices.AsNoTracking()
+            join location in db.ServiceLocations.AsNoTracking()
+                on service.ServiceLocationId equals location.Id
+            join account in db.Accounts.AsNoTracking()
+                on service.AccountId equals account.Id
+            where service.EndDate == null
+            select new { location.LocationCode, account.AccountNumber, service.StartDate, service.StartReading }
+        ).ToListAsync(cancellationToken);
+        var openByLocation = openServices.ToDictionary(row => row.LocationCode, StringComparer.OrdinalIgnoreCase);
 
         var seen = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
         var rows = new List<AccountService>();
         var errors = new List<ImportRowError>();
+        var matched = 0;
+        var conflicts = 0;
 
         foreach (var row in table.Rows)
         {
@@ -361,8 +392,6 @@ public static class DataImport
                 problems.Add($"Location number {locationNumber} was not found.");
             else if (!seen.TryAdd(locationNumber, row.LineNumber))
                 problems.Add($"Location number {locationNumber} is already used on row {seen[locationNumber]}.");
-            else if (openLocations.Contains(locationNumber))
-                problems.Add($"Location number {locationNumber} already has an account service.");
 
             long accountId = 0;
             if (accountNumber.Length == 0)
@@ -385,6 +414,21 @@ public static class DataImport
                     problems.Add($"StartReading '{readingText}' is not a number.");
             }
 
+            if (problems.Count == 0 && openByLocation.TryGetValue(locationNumber, out var open))
+            {
+                var sameAccount = string.Equals(open.AccountNumber, accountNumber, StringComparison.OrdinalIgnoreCase);
+                var sameStart = open.StartDate == startDate;
+                var sameReading = open.StartReading == startReading;
+                if (sameAccount && sameStart && sameReading)
+                {
+                    matched++;
+                    continue;
+                }
+
+                problems.Add($"Location number {locationNumber} already has an account service with different details.");
+                conflicts++;
+            }
+
             if (problems.Count > 0)
             {
                 errors.Add(new ImportRowError(row.LineNumber, string.Join(' ', problems)));
@@ -401,7 +445,7 @@ public static class DataImport
             });
         }
 
-        return new Evaluated<AccountService>(Preview(rows.Count, errors), rows);
+        return new Evaluated<AccountService>(Preview(rows.Count, matched, conflicts, errors), rows);
     }
 
     private static async Task<Evaluated<Meter>> ProjectMetersAsync(
@@ -445,10 +489,10 @@ public static class DataImport
         var purchaseColumn = Column(map, "PurchaseDate");
 
         var existingMeters = await db.Meters.AsNoTracking()
-            .Select(meter => new { meter.Make, meter.SerialNoNormalized })
+            .Include(meter => meter.Installations)
             .ToListAsync(cancellationToken);
-        var existingKeys = new HashSet<string>(
-            existingMeters.Select(meter => MeterKey(meter.Make, meter.SerialNoNormalized)),
+        var existingByKey = existingMeters.ToDictionary(
+            meter => MeterKey(meter.Make, meter.SerialNoNormalized),
             StringComparer.OrdinalIgnoreCase);
         var locations = KeyMap(
             (await db.ServiceLocations.AsNoTracking()
@@ -469,6 +513,8 @@ public static class DataImport
         var seenLocations = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
         var rows = new List<Meter>();
         var errors = new List<ImportRowError>();
+        var matched = 0;
+        var conflicts = 0;
 
         foreach (var row in table.Rows)
         {
@@ -495,8 +541,6 @@ public static class DataImport
                 var key = MeterKey(make, normalized);
                 if (!seenMeters.TryAdd(key, row.LineNumber))
                     problems.Add($"Serial number {serial} for {make} is already used on row {seenMeters[key]}.");
-                else if (existingKeys.Contains(key))
-                    problems.Add($"Serial number {serial} for {make} already exists.");
             }
 
             int? registerDigits = null;
@@ -551,7 +595,8 @@ public static class DataImport
                     problems.Add($"Location number {locationNumber} was not found.");
                 else if (!seenLocations.TryAdd(locationNumber, row.LineNumber))
                     problems.Add($"Location number {locationNumber} is already used on row {seenLocations[locationNumber]}.");
-                else if (installedLocations.Contains(locationNumber))
+                else if (installedLocations.Contains(locationNumber)
+                    && !SameMeterInstalledAt(existingByKey, make, normalized, locationId))
                     problems.Add($"Location number {locationNumber} already has a meter installed.");
 
                 if (installDateText.Length == 0)
@@ -599,10 +644,23 @@ public static class DataImport
                 });
             }
 
+            if (existingByKey.TryGetValue(MeterKey(make, normalized), out var stored))
+            {
+                if (SameMeter(stored, meter, installed, locationId, installDate, installReading))
+                {
+                    matched++;
+                    continue;
+                }
+
+                errors.Add(new ImportRowError(row.LineNumber, $"Serial number {serial} for {make} already exists with different details."));
+                conflicts++;
+                continue;
+            }
+
             rows.Add(meter);
         }
 
-        return new Evaluated<Meter>(Preview(rows.Count, errors), rows);
+        return new Evaluated<Meter>(Preview(rows.Count, matched, conflicts, errors), rows);
     }
 
     private static async Task<Evaluated<Reading>> ProjectReadingsAsync(
@@ -663,17 +721,18 @@ public static class DataImport
             list.Add(span);
         }
 
-        var stored = await db.Readings.AsNoTracking()
-            .Select(reading => new { reading.ServiceLocationId, reading.ReadAt })
-            .ToListAsync(cancellationToken);
-        var existing = new HashSet<(long LocationId, DateTimeOffset ReadAt)>(
-            stored.Select(reading => (reading.ServiceLocationId, reading.ReadAt)));
+        var stored = await db.Readings.AsNoTracking().ToListAsync(cancellationToken);
+        var existing = stored
+            .GroupBy(reading => (reading.ServiceLocationId, reading.ReadAt))
+            .ToDictionary(group => group.Key, group => group.First());
 
         var enteredAt = DateTimeOffset.UtcNow;
         var batchId = Guid.NewGuid().ToString("N");
         var seen = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
         var rows = new List<Reading>();
         var errors = new List<ImportRowError>();
+        var matched = 0;
+        var conflicts = 0;
 
         foreach (var row in table.Rows)
         {
@@ -727,8 +786,6 @@ public static class DataImport
                 var key = locationNumber.Trim() + "\u001f" + day;
                 if (!seen.TryAdd(key, row.LineNumber))
                     problems.Add($"Location number {locationNumber} on {day} is already used on row {seen[key]}.");
-                else if (readAt != default && existing.Contains((locationId, readAt)))
-                    problems.Add($"Location number {locationNumber} already has a reading on {day}.");
             }
 
             string? unit = null;
@@ -751,7 +808,7 @@ public static class DataImport
             }
 
             var readType = readTypeText.Length == 0 ? "regular" : readTypeText;
-            rows.Add(new Reading
+            var incoming = new Reading
             {
                 TenantId = tenantId,
                 ServiceLocationId = locationId,
@@ -767,10 +824,27 @@ public static class DataImport
                 Status = statusText.Length == 0 ? "valid" : statusText,
                 Estimated = readType.Equals("estimated", StringComparison.OrdinalIgnoreCase),
                 ImportBatchId = batchId
-            });
+            };
+
+            if (existing.TryGetValue((locationId, readAt), out var storedReading))
+            {
+                if (SameReading(storedReading, incoming))
+                {
+                    matched++;
+                    continue;
+                }
+
+                errors.Add(new ImportRowError(
+                    row.LineNumber,
+                    $"Location number {locationNumber} already has a different reading on {PacificClock.DayText(readDate)}."));
+                conflicts++;
+                continue;
+            }
+
+            rows.Add(incoming);
         }
 
-        return new Evaluated<Reading>(Preview(rows.Count, errors), rows);
+        return new Evaluated<Reading>(Preview(rows.Count, matched, conflicts, errors), rows);
     }
 
     private static Dictionary<string, long> KeyMap(IEnumerable<(long Id, string Key)> pairs)
@@ -877,8 +951,86 @@ public static class DataImport
     private static bool TryDecimal(string text, out decimal value) =>
         decimal.TryParse(text, NumberStyles.Number, CultureInfo.InvariantCulture, out value);
 
-    private static ImportResult Preview(int goodRows, List<ImportRowError> errors) =>
-        new(goodRows, errors.Count, 0, errors);
+    private static bool SameAccount(Account stored, Account incoming) =>
+        SameText(stored.Name, incoming.Name)
+        && SameText(stored.AccountType, incoming.AccountType)
+        && SameText(stored.MailingAddress, incoming.MailingAddress)
+        && SameText(stored.MailingCity, incoming.MailingCity)
+        && SameText(stored.MailingState, incoming.MailingState)
+        && SameText(stored.MailingZip, incoming.MailingZip)
+        && SameText(stored.Phone, incoming.Phone)
+        && SameText(stored.Email, incoming.Email)
+        && SameText(stored.BillingPreference, incoming.BillingPreference)
+        && SameText(stored.Status, incoming.Status)
+        && stored.OpenedDate == incoming.OpenedDate
+        && stored.ClosedDate == incoming.ClosedDate;
+
+    private static bool SameLocation(ServiceLocation stored, ServiceLocation incoming) =>
+        SameText(stored.LocationType, incoming.LocationType)
+        && SameText(stored.Status, incoming.Status)
+        && SameText(stored.Route, incoming.Route)
+        && SameText(stored.StreetAddress, incoming.StreetAddress)
+        && SameText(stored.Apn, incoming.Apn)
+        && SameText(stored.City, incoming.City)
+        && SameText(stored.State, incoming.State)
+        && SameText(stored.Zip, incoming.Zip);
+
+    private static bool SameMeter(
+        Meter stored,
+        Meter incoming,
+        bool installed,
+        long locationId,
+        DateOnly installDate,
+        decimal? installReading)
+    {
+        if (!SameText(stored.Make, incoming.Make)
+            || !SameText(stored.Model, incoming.Model)
+            || !SameText(stored.Size, incoming.Size)
+            || !SameText(stored.Type, incoming.Type)
+            || stored.RegisterDigits != incoming.RegisterDigits
+            || !SameText(stored.Unit, incoming.Unit)
+            || stored.Multiplier != incoming.Multiplier
+            || !SameText(stored.Status, incoming.Status)
+            || stored.PurchaseDate != incoming.PurchaseDate)
+            return false;
+
+        var open = stored.Installations.FirstOrDefault(installation => installation.EndAt == null);
+        if (!installed)
+            return open is null;
+
+        return open is not null
+            && open.ServiceLocationId == locationId
+            && PacificClock.Date(open.StartAt) == installDate
+            && open.InstallReading == installReading;
+    }
+
+    private static bool SameMeterInstalledAt(
+        Dictionary<string, Meter> existingByKey,
+        string make,
+        string normalized,
+        long locationId)
+    {
+        if (make.Length == 0 || normalized.Length == 0)
+            return false;
+        if (!existingByKey.TryGetValue(MeterKey(make, normalized), out var stored))
+            return false;
+        return stored.Installations.Any(installation =>
+            installation.EndAt == null && installation.ServiceLocationId == locationId);
+    }
+
+    private static bool SameReading(Reading stored, Reading incoming) =>
+        stored.RegisterValue == incoming.RegisterValue
+        && SameText(stored.Unit, incoming.Unit)
+        && SameText(stored.ReadType, incoming.ReadType)
+        && SameText(stored.Source, incoming.Source)
+        && SameText(stored.Status, incoming.Status)
+        && SameText(stored.ReaderNote, incoming.ReaderNote);
+
+    private static bool SameText(string? left, string? right) =>
+        string.Equals(left ?? "", right ?? "", StringComparison.OrdinalIgnoreCase);
+
+    private static ImportResult Preview(int newRows, int matched, int conflicts, List<ImportRowError> errors) =>
+        new(newRows, errors.Count, 0, errors, newRows, matched, conflicts);
 
     private static ImportResult FileProblem(string message) =>
         new(0, 1, 0, [new ImportRowError(1, message)]);

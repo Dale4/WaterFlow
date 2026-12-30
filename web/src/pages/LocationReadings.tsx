@@ -69,7 +69,11 @@ export function LocationReadings({
       : null
   const alreadyEntered = Boolean(detail?.readings.some((reading) => reading.readAt === readDate && reading.meterId === meter?.meterId))
 
-  async function onSave(value: { registerValue: number; readerNote: string }) {
+  async function onSave(value: {
+    registerValue: number
+    readerNote: string
+    readType: 'regular' | 'estimated' | 'no_access' | 'meter_broken'
+  }) {
     if (!meter || !readDate) {
       return
     }
@@ -83,6 +87,7 @@ export function LocationReadings({
         registerValue: value.registerValue,
         readerNote: value.readerNote.length === 0 ? null : value.readerNote,
         source: 'screen',
+        readType: value.readType,
       })
       const flagged = created.warnings.map((warning) => warning.message).join(' ')
       setNotice(created.status === 'suspect' ? `Saved as suspect. ${flagged}` : 'Saved.')

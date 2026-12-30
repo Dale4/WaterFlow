@@ -19,6 +19,11 @@ export type RouteStop = {
   lastKind: 'reading' | 'install' | 'none'
   recentHigh: number | null
   enteredToday: { id: number; registerValue: number; status: string } | null
+  accountNumber: string | null
+  customerName: string | null
+  previous2Register: number | null
+  previous1Register: number | null
+  normalUsage: number | null
 }
 
 export type RouteWalk = {
@@ -80,9 +85,37 @@ export type ReadingCreated = {
 export type ReadingInput = {
   serviceLocationId: number
   readDate: string
-  registerValue: number
+  registerValue: number | null
   readerNote: string | null
   source: 'screen' | 'route'
+  readType?: 'regular' | 'estimated' | 'no_access' | 'meter_broken'
+}
+
+export type ReadingCycleRow = {
+  serviceLocationId: number
+  route: string | null
+  accountNumber: string | null
+  customerName: string | null
+  locationCode: string
+  streetAddress: string | null
+  unit: string | null
+  city: string | null
+  state: string | null
+  zip: string | null
+  serialNo: string
+  previous2Register: number | null
+  previous1Register: number | null
+  currentRegister: number | null
+  usage: number | null
+  source: string | null
+  status: string
+}
+
+export type ReadingCycle = {
+  cycleMonth: string
+  previous2Month: string
+  previous1Month: string
+  rows: ReadingCycleRow[]
 }
 
 const readingErrors: Record<string, string> = {
@@ -139,6 +172,15 @@ export function listReadings(token: string, query: string) {
   const term = query.trim()
   const path = term.length === 0 ? '/readings' : `/readings?q=${encodeURIComponent(term)}`
   return readJson<ReadingHistoryItem[]>(path, token)
+}
+
+export function listCycleReadings(token: string, query: string, source: string, status: string) {
+  const params = new URLSearchParams()
+  if (query.trim()) params.set('q', query.trim())
+  if (source && source !== 'all') params.set('source', source)
+  if (status && status !== 'all') params.set('status', status)
+  const suffix = params.size > 0 ? `?${params.toString()}` : ''
+  return readJson<ReadingCycle>(`/readings/cycle${suffix}`, token)
 }
 
 export function createReading(token: string, body: ReadingInput) {

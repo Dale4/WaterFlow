@@ -155,7 +155,8 @@ export function ImportPage() {
         Load accounts and service locations in either order. Meters come after service locations, because an installed
         meter looks up a location. Account services come after both accounts and service locations. Readings come after
         meters, because a reading is stored on the meter at that location. Each file is checked before it is saved.
-        When any row has an error, the whole file stays out so you can fix it and upload it again.
+        Rows that already match stay unchanged. New rows are saved. When a row conflicts or has an error, the whole file
+        stays out so you can fix it and upload it again.
       </p>
       {statusError ? (
         <p className="error" role="alert">
@@ -239,7 +240,9 @@ function ImportStep({
   const [error, setError] = useState<string | null>(null)
   const [pending, setPending] = useState<'preview' | 'save' | null>(null)
 
-  const canSave = Boolean(preview && preview.errorRows === 0 && preview.goodRows > 0 && preview.savedRows === 0)
+  const canSave = Boolean(
+    preview && preview.errorRows === 0 && preview.conflictRows === 0 && preview.newRows > 0 && preview.savedRows === 0,
+  )
 
   function onFileChange(event: ChangeEvent<HTMLInputElement>) {
     setFile(event.target.files?.[0] ?? null)
@@ -343,12 +346,19 @@ function ImportStep({
         <div className="preview">
           <p className="preview-summary" aria-live="polite">
             {previewSummary(preview)}{' '}
-            {preview.errorRows > 0 ? (
+            {preview.errorRows > 0 || preview.conflictRows > 0 ? (
               <span className="error">Nothing was saved. Fix the file and upload it again.</span>
+            ) : preview.newRows === 0 ? (
+              <span className="hint">Every row already matches. Nothing new to save.</span>
             ) : (
-              <span className="hint">Nothing has been saved yet.</span>
+              <span className="hint">Nothing has been saved yet. Save adds only the new rows.</span>
             )}
           </p>
+          <ul className="preview-groups">
+            <li>{preview.newRows === 1 ? '1 new row' : `${preview.newRows} new rows`}</li>
+            <li>{preview.matchedRows === 1 ? '1 matched row' : `${preview.matchedRows} matched rows`}</li>
+            <li>{preview.conflictRows === 1 ? '1 conflict' : `${preview.conflictRows} conflicts`}</li>
+          </ul>
           {preview.errors.length > 0 ? (
             <div className="table-wrap preview-table">
               <table>

@@ -12,6 +12,7 @@ public static class ReadingEndpoints
     public static void MapReadingEndpoints(this WebApplication app)
     {
         app.MapGet("/route-walk", Walk).RequireAuthorization("TenantRead");
+        app.MapGet("/readings/cycle", ListCycle).RequireAuthorization("TenantRead");
         app.MapGet("/readings", ListHistory).RequireAuthorization("TenantRead");
         app.MapGet("/service-locations/{id:long}/readings", History).RequireAuthorization("TenantRead");
         app.MapPost("/readings", Create).RequireAuthorization("CanWrite");
@@ -60,9 +61,26 @@ public static class ReadingEndpoints
                     reading.ReadType,
                     reading.Status,
                     reading.Source,
-                    reading.ReaderNote))
+                    reading.ReaderNote,
+                    reading.Estimated))
                 .ToListAsync(cancellationToken);
         }
+
+        var payers = await db.AccountServices.AsNoTracking()
+            .Where(service => service.EndDate == null && locationIds.Contains(service.ServiceLocationId))
+            .Select(service => new
+            {
+                service.ServiceLocationId,
+                service.Account.AccountNumber,
+                service.Account.Name
+            })
+            .ToListAsync(cancellationToken);
+        var payerByLocation = payers
+            .GroupBy(row => row.ServiceLocationId)
+            .ToDictionary(group => group.Key, group => group.First());
+        var thisMonth = new DateOnly(today.Year, today.Month, 1);
+        var prev1Month = thisMonth.AddMonths(-1);
+        var prev2Month = thisMonth.AddMonths(-2);
 
         var payload = stops.Select(stop =>
         {
@@ -75,6 +93,14 @@ public static class ReadingEndpoints
                 .Where(reading => reading.ServiceLocationId == stop.ServiceLocationId && reading.ReadAt == todayAt)
                 .OrderByDescending(reading => reading.Id)
                 .FirstOrDefault();
+            payerByLocation.TryGetValue(stop.ServiceLocationId, out var payer);
+            var prev2 = LatestInMonth(prior, prev2Month);
+            var prev1 = LatestInMonth(prior, prev1Month);
+            decimal? normal = null;
+            if (prev1 is not null && prev2 is not null)
+                normal = ReadingCheck.Usage(prev2.RegisterValue, prev1.RegisterValue, stop.RegisterDigits);
+            else if (baseline.LastRegister is { } last && prior.Count >= 2)
+                normal = ReadingCheck.Usage(prior[^2].RegisterValue, last, stop.RegisterDigits);
             return new RouteStop(
                 stop.ServiceLocationId,
                 stop.LocationCode,
@@ -92,10 +118,138 @@ public static class ReadingEndpoints
                 baseline.LastReadAt,
                 baseline.LastKind,
                 baseline.RecentHigh,
-                entered is null ? null : new TodayReading(entered.Id, entered.RegisterValue, entered.Status));
+                entered is null ? null : new TodayReading(entered.Id, entered.RegisterValue, entered.Status),
+                payer?.AccountNumber,
+                payer?.Name,
+                prev2?.RegisterValue,
+                prev1?.RegisterValue,
+                normal);
         }).ToList();
 
         return Results.Ok(new RouteWalkResponse(PacificClock.DayText(today), selected, routeKeys, payload));
+    }
+
+    private static async Task<IResult> ListCycle(
+        string? q,
+        string? source,
+        string? status,
+        WaterFlowDbContext db,
+        CurrentTenant current,
+        CancellationToken cancellationToken)
+    {
+        if (DirectoryText.MissingTenant(current) is { } missing)
+            return missing;
+
+        var today = PacificClock.Today();
+        var thisMonth = new DateOnly(today.Year, today.Month, 1);
+        var prev1Month = thisMonth.AddMonths(-1);
+        var prev2Month = thisMonth.AddMonths(-2);
+        var installed = await CurrentMeters(db, cancellationToken);
+        var locationIds = installed.Select(row => row.ServiceLocationId).ToList();
+        var meterIds = installed.Select(row => row.MeterId).ToList();
+
+        var payers = await db.AccountServices.AsNoTracking()
+            .Where(service => service.EndDate == null && locationIds.Contains(service.ServiceLocationId))
+            .Select(service => new
+            {
+                service.ServiceLocationId,
+                service.Account.AccountNumber,
+                service.Account.Name
+            })
+            .ToListAsync(cancellationToken);
+        var payerByLocation = payers
+            .GroupBy(row => row.ServiceLocationId)
+            .ToDictionary(group => group.Key, group => group.First());
+
+        List<StoredReading> readings = [];
+        if (meterIds.Count > 0)
+        {
+            readings = await db.Readings.AsNoTracking()
+                .Where(reading => meterIds.Contains(reading.MeterId) || locationIds.Contains(reading.ServiceLocationId))
+                .Select(reading => new StoredReading(
+                    reading.Id,
+                    reading.MeterId,
+                    reading.ServiceLocationId,
+                    reading.ReadAt,
+                    reading.RegisterValue,
+                    reading.Unit,
+                    reading.ReadType,
+                    reading.Status,
+                    reading.Source,
+                    reading.ReaderNote,
+                    reading.Estimated))
+                .ToListAsync(cancellationToken);
+        }
+
+        var term = q?.Trim().ToLowerInvariant() ?? "";
+        var sourceFilter = source?.Trim() ?? "";
+        var statusFilter = status?.Trim() ?? "";
+        var rows = new List<ReadingCycleRow>();
+        foreach (var stop in installed
+            .OrderBy(row => row.LocationRoute, StringComparer.OrdinalIgnoreCase)
+            .ThenBy(row => row.ReadSequence is null)
+            .ThenBy(row => row.ReadSequence)
+            .ThenBy(row => row.LocationCode, StringComparer.OrdinalIgnoreCase))
+        {
+            payerByLocation.TryGetValue(stop.ServiceLocationId, out var payer);
+            var meterReadings = readings
+                .Where(reading => reading.MeterId == stop.MeterId || reading.ServiceLocationId == stop.ServiceLocationId)
+                .OrderBy(reading => reading.ReadAt)
+                .ThenBy(reading => reading.Id)
+                .ToList();
+            var prev2 = LatestInMonth(meterReadings, prev2Month);
+            var prev1 = LatestInMonth(meterReadings, prev1Month);
+            var currentRead = LatestInMonth(meterReadings, thisMonth);
+            var prior = currentRead is null
+                ? meterReadings.Where(reading => PacificClock.Date(reading.ReadAt) < thisMonth).ToList()
+                : meterReadings.Where(reading => reading.ReadAt < currentRead.ReadAt).ToList();
+            var lastPrior = prior.LastOrDefault();
+            decimal? usage = null;
+            if (currentRead is not null && lastPrior is not null)
+                usage = ReadingCheck.Usage(lastPrior.RegisterValue, currentRead.RegisterValue, stop.RegisterDigits);
+
+            var rowSource = currentRead is null ? null : DisplaySource(currentRead);
+            var rowStatus = CycleStatus(currentRead);
+            var haystack = string.Join(' ',
+                stop.LocationRoute,
+                payer?.AccountNumber,
+                payer?.Name,
+                stop.LocationCode,
+                stop.StreetAddress,
+                stop.City,
+                stop.SerialNo).ToLowerInvariant();
+            if (term.Length > 0 && !haystack.Contains(term))
+                continue;
+            if (sourceFilter.Length > 0 && !string.Equals(rowSource, sourceFilter, StringComparison.OrdinalIgnoreCase))
+                continue;
+            if (statusFilter.Length > 0 && !string.Equals(rowStatus, statusFilter, StringComparison.OrdinalIgnoreCase))
+                continue;
+
+            rows.Add(new ReadingCycleRow(
+                stop.ServiceLocationId,
+                stop.LocationRoute,
+                payer?.AccountNumber,
+                payer?.Name,
+                stop.LocationCode,
+                stop.StreetAddress,
+                stop.AddressUnit,
+                stop.City,
+                stop.State,
+                stop.Zip,
+                stop.SerialNo,
+                prev2?.RegisterValue,
+                prev1?.RegisterValue,
+                currentRead?.RegisterValue,
+                usage,
+                rowSource,
+                rowStatus));
+        }
+
+        return Results.Ok(new ReadingCycleResponse(
+            PacificClock.DayText(thisMonth)[..7],
+            PacificClock.DayText(prev2Month)[..7],
+            PacificClock.DayText(prev1Month)[..7],
+            rows));
     }
 
     private static async Task<IResult> ListHistory(
@@ -197,7 +351,8 @@ public static class ReadingEndpoints
                 reading.ReadType,
                 reading.Status,
                 reading.Source,
-                reading.ReaderNote))
+                reading.ReaderNote,
+                reading.Estimated))
             .ToListAsync(cancellationToken))
             .OrderByDescending(reading => reading.ReadAt)
             .ThenByDescending(reading => reading.Id)
@@ -254,10 +409,25 @@ public static class ReadingEndpoints
         if (DirectoryText.MissingTenant(current) is { } missing)
             return missing;
 
-        if (request.ReadDate is not { } readDate || request.RegisterValue is not { } register || register < 0)
+        if (request.ReadDate is not { } readDate)
             return Problem("invalid_reading");
         if (readDate > PacificClock.Today())
             return Problem("read_date_future");
+
+        var readType = request.ReadType?.Trim().ToLowerInvariant() ?? "";
+        if (readType.Length == 0)
+            readType = "regular";
+        if (readType is not ("regular" or "estimated" or "no_access" or "meter_broken"))
+            return Problem("invalid_reading");
+
+        var skipRegister = readType is "no_access" or "meter_broken";
+        decimal register = 0;
+        if (!skipRegister)
+        {
+            if (request.RegisterValue is not { } entered || entered < 0)
+                return Problem("invalid_reading");
+            register = entered;
+        }
 
         var source = request.Source?.Trim().ToLowerInvariant() ?? "";
         if (source.Length == 0)
@@ -288,7 +458,8 @@ public static class ReadingEndpoints
                 reading.ReadType,
                 reading.Status,
                 reading.Source,
-                reading.ReaderNote))
+                reading.ReaderNote,
+                reading.Estimated))
             .ToListAsync(cancellationToken);
         if (onMeter.Any(reading => reading.ServiceLocationId == location.Id && reading.ReadAt == readAt))
             return Problem("reading_exists", StatusCodes.Status409Conflict);
@@ -298,9 +469,16 @@ public static class ReadingEndpoints
             .OrderBy(reading => reading.ReadAt)
             .ToList();
         var baseline = Baseline(MeterRow(meter), prior, readAt);
-        var assessment = ReadingCheck.Assess(register, baseline.LastRegister, meter.RegisterDigits, Usages(prior, meter.RegisterDigits));
+        if (skipRegister)
+            register = baseline.LastRegister ?? 0;
+        var assessment = skipRegister
+            ? new ReadingAssessment(null, false, null, [])
+            : ReadingCheck.Assess(register, baseline.LastRegister, meter.RegisterDigits, Usages(prior, meter.RegisterDigits));
         var note = DirectoryText.Optional(request.ReaderNote);
         var email = user.FindFirst(JwtRegisteredClaimNames.Email)?.Value?.Trim();
+        var status = skipRegister
+            ? readType
+            : assessment.Warnings.Count > 0 ? "suspect" : "valid";
 
         var reading = new Reading
         {
@@ -312,11 +490,12 @@ public static class ReadingEndpoints
             Unit = meter.Unit,
             Multiplier = meter.Multiplier,
             Source = source,
-            ReadType = "regular",
+            ReadType = readType,
             EnteredBy = string.IsNullOrEmpty(email) ? null : email,
             EnteredAt = DateTimeOffset.UtcNow,
             ReaderNote = note,
-            Status = assessment.Warnings.Count > 0 ? "suspect" : "valid"
+            Status = status,
+            Estimated = readType == "estimated"
         };
         db.Readings.Add(reading);
         try
@@ -436,6 +615,48 @@ public static class ReadingEndpoints
         return new ReadingBaseline(null, null, "none", null);
     }
 
+    private static StoredReading? LatestInMonth(IEnumerable<StoredReading> readings, DateOnly month)
+    {
+        var start = month;
+        var end = month.AddMonths(1);
+        return readings
+            .Where(reading =>
+            {
+                var day = PacificClock.Date(reading.ReadAt);
+                return day >= start && day < end;
+            })
+            .OrderBy(reading => reading.ReadAt)
+            .ThenBy(reading => reading.Id)
+            .LastOrDefault();
+    }
+
+    private static string DisplaySource(StoredReading reading)
+    {
+        if (reading.Estimated || reading.ReadType.Equals("estimated", StringComparison.OrdinalIgnoreCase))
+            return "Estimated";
+        var source = reading.Source.Trim().ToLowerInvariant();
+        return source switch
+        {
+            "import" => "Import",
+            "lorawan" => "LoRaWAN",
+            _ => "Manual"
+        };
+    }
+
+    private static string CycleStatus(StoredReading? reading)
+    {
+        if (reading is null)
+            return "Unread";
+        if (reading.Status.Equals("no_access", StringComparison.OrdinalIgnoreCase)
+            || reading.ReadType.Equals("no_access", StringComparison.OrdinalIgnoreCase))
+            return "No access";
+        if (reading.Status.Equals("suspect", StringComparison.OrdinalIgnoreCase)
+            || reading.Status.Equals("meter_broken", StringComparison.OrdinalIgnoreCase)
+            || reading.ReadType.Equals("meter_broken", StringComparison.OrdinalIgnoreCase))
+            return "Flagged";
+        return "Read";
+    }
+
     private static string RouteKey(string? route) => route?.Trim() ?? "";
 
     private static IResult Problem(string code, int status = StatusCodes.Status400BadRequest) =>
@@ -484,7 +705,8 @@ public static class ReadingEndpoints
         string ReadType,
         string Status,
         string Source,
-        string? ReaderNote);
+        string? ReaderNote,
+        bool Estimated);
 
     private sealed record ReadingBaseline(
         decimal? LastRegister,
@@ -516,7 +738,12 @@ public sealed record RouteStop(
     string? LastReadAt,
     string LastKind,
     decimal? RecentHigh,
-    TodayReading? EnteredToday);
+    TodayReading? EnteredToday,
+    string? AccountNumber,
+    string? CustomerName,
+    decimal? Previous2Register,
+    decimal? Previous1Register,
+    decimal? NormalUsage);
 
 public sealed record TodayReading(long Id, decimal RegisterValue, string Status);
 
@@ -571,7 +798,33 @@ public sealed record CreateReadingRequest(
     DateOnly? ReadDate,
     decimal? RegisterValue,
     string? ReaderNote,
-    string? Source);
+    string? Source,
+    string? ReadType = null);
+
+public sealed record ReadingCycleResponse(
+    string CycleMonth,
+    string Previous2Month,
+    string Previous1Month,
+    IReadOnlyList<ReadingCycleRow> Rows);
+
+public sealed record ReadingCycleRow(
+    long ServiceLocationId,
+    string? Route,
+    string? AccountNumber,
+    string? CustomerName,
+    string LocationCode,
+    string? StreetAddress,
+    string? Unit,
+    string? City,
+    string? State,
+    string? Zip,
+    string SerialNo,
+    decimal? Previous2Register,
+    decimal? Previous1Register,
+    decimal? CurrentRegister,
+    decimal? Usage,
+    string? Source,
+    string Status);
 
 public sealed record ReadingCreated(
     long Id,

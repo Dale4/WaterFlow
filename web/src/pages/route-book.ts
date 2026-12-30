@@ -8,6 +8,7 @@ export type RouteCapture = {
   serviceLocationId: number
   readDate: string
   registerValue: number
+  readType: 'regular' | 'estimated' | 'no_access' | 'meter_broken'
   readerNote: string | null
   createdAt: string
   status: string

@@ -8,6 +8,7 @@ import { captureFor, pacificToday, queueText } from './route-book.ts'
 import {
   keepReadingQueued,
   loadRouteBookQueued,
+  syncRouteBookQueued,
   rememberedRoute,
   rememberRoute,
   type RouteBookView,
@@ -93,7 +94,9 @@ export function RoutePage() {
   const routeNames = view?.routeNames ?? []
   const choices =
     selected !== undefined && !routeNames.includes(selected) ? [selected, ...routeNames] : routeNames
-  const waiting = queueText((view?.captures ?? []).filter((item) => item.disposition === 'pending').length)
+  const pendingCount = (view?.captures ?? []).filter((item) => item.disposition === 'pending').length
+  const waiting = queueText(pendingCount)
+  const readCount = stops.filter((item) => item.enteredToday || captureFor(view?.captures ?? [], item.serviceLocationId, walk?.readDate ?? '')).length
 
   function chooseRoute(next: string) {
     setSaveError(null)
@@ -109,7 +112,11 @@ export function RoutePage() {
     setIndex(nextIndex)
   }
 
-  async function onSave(value: { registerValue: number; readerNote: string }) {
+  async function onSave(value: {
+    registerValue: number
+    readerNote: string
+    readType: 'regular' | 'estimated' | 'no_access' | 'meter_broken'
+  }) {
     if (!walk || !stop || !view?.ownerId) {
       return
     }
@@ -126,11 +133,21 @@ export function RoutePage() {
         readDate: walk.readDate,
         serviceLocationId: stop.serviceLocationId,
         registerValue: value.registerValue,
+        readType: value.readType,
         readerNote: value.readerNote.length === 0 ? null : value.readerNote,
         lastRegister: stop.lastRegister,
         registerDigits: stop.registerDigits,
         recentHigh: stop.recentHigh,
       })
+      const unread = (item: (typeof stops)[number], stopIndex: number) =>
+        stopIndex !== index &&
+        !item.enteredToday &&
+        !captureFor(view.captures, item.serviceLocationId, walk.readDate)
+      const nextUnread = stops.findIndex((item, stopIndex) => stopIndex > index && unread(item, stopIndex))
+      const wrapped = nextUnread >= 0 ? nextUnread : stops.findIndex((item, stopIndex) => unread(item, stopIndex))
+      if (wrapped >= 0) {
+        setIndex(wrapped)
+      }
       setReloadKey((current) => current + 1)
     } catch (caught) {
       setSaveError(caught instanceof Error ? caught.message : 'This reading could not be saved on this phone.')
@@ -139,10 +156,26 @@ export function RoutePage() {
     }
   }
 
+  async function syncNow() {
+    if (!token || !tenantId) {
+      return
+    }
+    setPending(true)
+    setSaveError(null)
+    try {
+      await syncRouteBookQueued(token, tenantId)
+      setReloadKey((current) => current + 1)
+    } catch (caught) {
+      setSaveError(caught instanceof Error ? caught.message : 'Readings could not be sent.')
+    } finally {
+      setPending(false)
+    }
+  }
+
   return (
     <section className="page">
       <div className="route-head">
-        <h1>Read route</h1>
+        <h1>Route walk{walk ? ` · ${formatReadDate(walk.readDate)}` : ''}</h1>
         {choices.length > 1 ? (
           <label className="route-pick">
             Route
@@ -157,6 +190,15 @@ export function RoutePage() {
         ) : walk ? (
           <p className="hint">{routeLabel(walk.route)}</p>
         ) : null}
+      </div>
+      <div className="toolbar">
+        <p className="hint">
+          {view?.offline ? 'Offline' : 'Online'}
+          {pendingCount > 0 ? ` · ${pendingCount} waiting to sync` : ''}
+        </p>
+        <button type="button" className="secondary" disabled={pending || pendingCount === 0} onClick={() => void syncNow()}>
+          Sync
+        </button>
       </div>
       <p className="lede">
         Walk the route and enter the number on the dial. The last reading stays on screen. A lower number, or one much
@@ -197,25 +239,53 @@ export function RoutePage() {
                 <span>
                   {stopIndex + 1}. {item.locationCode}
                 </span>
-                <span className="hint">{item.enteredToday ? 'Read' : 'Unread'}</span>
+                <span className="hint">
+                  {item.enteredToday
+                    ? item.enteredToday.status === 'no_access'
+                      ? 'No access'
+                      : item.enteredToday.status === 'meter_broken' || item.enteredToday.status === 'suspect'
+                        ? 'Flagged'
+                        : 'Read'
+                    : captureFor(view?.captures ?? [], item.serviceLocationId, walk.readDate)
+                      ? 'Saved'
+                      : 'Unread'}
+                </span>
               </button>
             ))}
           </div>
           <div className="route-current">
           <p className="hint count">
-            Stop {index + 1} of {stops.length}
+            {readCount} of {stops.length} read · Stop {index + 1} of {stops.length}
             {walk.readDate ? ` · ${formatReadDate(walk.readDate)}` : ''}
           </p>
+          <div className="progress" aria-hidden="true">
+            <div style={{ width: `${stops.length === 0 ? 0 : Math.round((readCount / stops.length) * 100)}%` }} />
+          </div>
           <h2>
-            {stop.locationCode}{' '}
+            {stop.customerName || stop.locationCode}{' '}
             <span className="muted">
               {formatAddress(stop.streetAddress, stop.unit, stop.city, stop.state, stop.zip)}
             </span>
           </h2>
           <p className="hint">
+            {stop.accountNumber ? `${stop.accountNumber} · ` : ''}
             Meter {stop.serialNo}
             {stop.meterUnit ? ` · ${stop.meterUnit}` : ''}
           </p>
+          <div className="route-months">
+            <div>
+              <p className="hint">Two months ago</p>
+              <strong>{stop.previous2Register === null ? '—' : formatRegister(stop.previous2Register)}</strong>
+            </div>
+            <div>
+              <p className="hint">Last month</p>
+              <strong>{stop.previous1Register === null ? '—' : formatRegister(stop.previous1Register)}</strong>
+            </div>
+            <div>
+              <p className="hint">Normal use</p>
+              <strong>{stop.normalUsage === null ? '—' : formatRegister(stop.normalUsage)}</strong>
+            </div>
+          </div>
           {stop.enteredToday ? (
             <div className="reading-card">
               <p className="eyebrow">{accepting ? "Today's reading" : 'Reading'}</p>

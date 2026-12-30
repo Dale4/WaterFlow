@@ -80,7 +80,7 @@ public static class ImportEndpoints
             return csv.Error;
 
         var result = await commit(db, current.Id, csv.Text ?? "", cancellationToken);
-        if (result.SavedRows == 0)
+        if (result.ErrorRows > 0)
             return Results.Json(result, statusCode: StatusCodes.Status400BadRequest);
         return Results.Ok(result);
     }
