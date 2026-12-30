@@ -4,11 +4,13 @@ import {
   directoryErrorMessage,
   emptyToNull,
   formatAddress,
+  formatReading,
   formatWhen,
   getAccount,
   updateAccount,
   type AccountDetail,
   type AccountInput,
+  type AccountLocationLink,
 } from '../api/directory.ts'
 import { useAuth } from '../auth/auth-context.ts'
 import { canWriteCustomers } from '../auth/roles.ts'
@@ -48,6 +50,26 @@ function toForm(account: AccountDetail): AccountForm {
     openedDate: account.openedDate ?? '',
     closedDate: account.closedDate ?? '',
   }
+}
+
+function historyLines(location: AccountLocationLink) {
+  const lines: string[] = []
+  const started = `Service started ${formatWhen(location.startDate)} at reading ${formatReading(location.startReading)}`
+  if (location.previousAccount) {
+    lines.push(
+      `${started} at ${location.locationCode}, transferred from ${location.previousAccount.name} (${location.previousAccount.accountNumber}).`,
+    )
+  } else {
+    lines.push(`${started} at ${location.locationCode}.`)
+  }
+  if (location.endDate && location.nextAccount) {
+    lines.push(
+      `Transferred to ${location.nextAccount.name} (${location.nextAccount.accountNumber}) on ${formatWhen(location.endDate)} at reading ${formatReading(location.endReading)}.`,
+    )
+  } else if (location.endDate) {
+    lines.push(`Service stopped ${formatWhen(location.endDate)} at reading ${formatReading(location.endReading)}.`)
+  }
+  return lines
 }
 
 function toInput(form: AccountForm): AccountInput {
@@ -294,6 +316,23 @@ export function AccountPage() {
                   ],
                 }))}
               />
+            )}
+          </section>
+          <section className="record-section">
+            <h2>History</h2>
+            <p className="hint">Usage history stays with the service location.</p>
+            {detail.locations.length === 0 ? (
+              <p className="hint">No service history for this account.</p>
+            ) : (
+              <ul className="history-list">
+                {detail.locations.flatMap((location) =>
+                  historyLines(location).map((line) => (
+                    <li key={`${location.serviceLocationId}-${location.startDate}-${line}`}>
+                      <Link to={opsPaths.location(location.serviceLocationId)}>{location.locationCode}</Link> {line}
+                    </li>
+                  )),
+                )}
+              </ul>
             )}
           </section>
         </>

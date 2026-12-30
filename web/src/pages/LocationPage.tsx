@@ -4,9 +4,11 @@ import {
   directoryErrorMessage,
   emptyToNull,
   formatAddress,
+  formatReading,
   formatWhen,
   getServiceLocation,
   updateServiceLocation,
+  type MeterInstallationHistory,
   type ServiceLocationDetail,
   type ServiceLocationInput,
 } from '../api/directory.ts'
@@ -43,6 +45,14 @@ function toForm(location: ServiceLocationDetail): LocationForm {
     apn: location.apn ?? '',
     route: location.route ?? '',
   }
+}
+
+function currentMeter(installations: MeterInstallationHistory[] | undefined) {
+  return (installations ?? []).find((installation) => installation.endAt == null) ?? null
+}
+
+function replacedMeters(installations: MeterInstallationHistory[] | undefined) {
+  return (installations ?? []).filter((installation) => installation.endAt != null)
 }
 
 function toInput(form: LocationForm): ServiceLocationInput {
@@ -245,6 +255,10 @@ export function LocationPage() {
                   <dt>Since</dt>
                   <dd>{formatWhen(detail.currentAccount.startDate)}</dd>
                 </div>
+                <div>
+                  <dt>Start reading</dt>
+                  <dd>{formatReading(detail.currentAccount.startReading)}</dd>
+                </div>
               </dl>
             ) : (
               <p className="hint">No account pays for this location right now.</p>
@@ -252,12 +266,12 @@ export function LocationPage() {
           </section>
           <section className="record-section">
             <h2>Past accounts</h2>
-            <p className="hint">Earlier account services for this location.</p>
+            <p className="hint">Earlier account services for this location. Usage history stays with the service location.</p>
             {detail.pastAccounts.length === 0 ? (
               <p className="hint">No earlier accounts.</p>
             ) : (
               <ResultTable
-                columns={['Account', 'From', 'To']}
+                columns={['Account', 'From', 'Start reading', 'To', 'End reading']}
                 rows={detail.pastAccounts.map((account) => ({
                   key: `${account.accountId}-${account.startDate}`,
                   cells: [
@@ -265,10 +279,54 @@ export function LocationPage() {
                       {account.name} <span className="muted">{account.accountNumber}</span>
                     </Link>,
                     formatWhen(account.startDate),
+                    formatReading(account.startReading),
                     formatWhen(account.endDate),
+                    formatReading(account.endReading),
                   ],
                 }))}
               />
+            )}
+          </section>
+          <section className="record-section">
+            <h2>Meters</h2>
+            <p className="hint">Usage history stays with the service location.</p>
+            {currentMeter(detail.meterInstallations) ? (
+              <dl>
+                <div>
+                  <dt>Current meter</dt>
+                  <dd>{currentMeter(detail.meterInstallations)?.serialNo}</dd>
+                </div>
+                <div>
+                  <dt>Installed</dt>
+                  <dd>{formatWhen(currentMeter(detail.meterInstallations)?.startAt)}</dd>
+                </div>
+                <div>
+                  <dt>Install reading</dt>
+                  <dd>{formatReading(currentMeter(detail.meterInstallations)?.installReading)}</dd>
+                </div>
+              </dl>
+            ) : (
+              <p className="hint">No meter is installed at this location.</p>
+            )}
+            {replacedMeters(detail.meterInstallations).length === 0 ? (
+              <p className="hint">No earlier meters.</p>
+            ) : (
+              <>
+                <h3>Meter replacements</h3>
+                <ResultTable
+                  columns={['Meter', 'From', 'Install reading', 'To', 'Final reading']}
+                  rows={replacedMeters(detail.meterInstallations).map((meter) => ({
+                    key: String(meter.id),
+                    cells: [
+                      meter.serialNo,
+                      formatWhen(meter.startAt),
+                      formatReading(meter.installReading),
+                      formatWhen(meter.endAt),
+                      formatReading(meter.finalReading),
+                    ],
+                  }))}
+                />
+              </>
             )}
           </section>
         </>

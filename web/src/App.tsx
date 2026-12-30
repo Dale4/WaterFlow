@@ -14,6 +14,7 @@ import { readHost } from './host.ts'
 import { Shell } from './layout/Shell.tsx'
 import { opsPaths, staffLoginPath } from './ops/paths.ts'
 import { AboutPage } from './pages/AboutPage.tsx'
+import { AccountCreatePage } from './pages/AccountCreatePage.tsx'
 import { AccountPage } from './pages/AccountPage.tsx'
 import { AccountsPage } from './pages/AccountsPage.tsx'
 import { AdminPage } from './pages/AdminPage.tsx'
@@ -152,6 +153,18 @@ export default function App() {
                     <RequireSection section="customers">
                       <AccountsPage />
                     </RequireSection>
+                  </RequireConsole>
+                </RequireTenantHost>
+              }
+            />
+            <Route
+              path="/ops/accounts/new"
+              element={
+                <RequireTenantHost>
+                  <RequireConsole>
+                    <RequireWriter>
+                      <AccountCreatePage />
+                    </RequireWriter>
                   </RequireConsole>
                 </RequireTenantHost>
               }

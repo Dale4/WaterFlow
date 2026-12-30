@@ -15,9 +15,14 @@ export function CustomersNav() {
         roleLabel={roleLabel(profile?.role)}
         actions={
           canWriteCustomers(profile?.role) ? (
-            <NavLink className="button" to={opsPaths.transfer}>
-              Transfer service
-            </NavLink>
+            <>
+              <NavLink className="button" to={opsPaths.transfer}>
+                Transfer service
+              </NavLink>
+              <NavLink className="button" to={opsPaths.accountNew}>
+                New account
+              </NavLink>
+            </>
           ) : null
         }
       />

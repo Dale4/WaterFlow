@@ -1256,6 +1256,23 @@ form.reading-entry.large .dial-input {
   white-space: nowrap;
 }
 
+.tag.good {
+  color: #1a7f37;
+}
+
+.tag.closed {
+  color: #57606a;
+}
+
+.history-list {
+  margin: 0.4rem 0 0;
+  padding-left: 1.2rem;
+}
+
+.history-list li {
+  margin: 0.35rem 0;
+}
+
 .bars {
   display: flex;
   align-items: flex-end;

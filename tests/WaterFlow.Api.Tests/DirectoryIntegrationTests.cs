@@ -45,13 +45,94 @@ public class DirectoryIntegrationTests : IClassFixture<WaterFlowApiFactory>
         Assert.Equal("NA-2", Assert.Single(byStreet).AccountNumber);
 
         var byCity = await ReadAsync<AccountListItem[]>(await SendAsync(HttpMethod.Get, "/accounts?q=gilroy", token));
-        Assert.Equal("NA-1", Assert.Single(byCity).AccountNumber);
+        Assert.Equal(["NA-1", "NA-2"], byCity.Select(row => row.AccountNumber).ToArray());
 
         var padded = await ReadAsync<AccountListItem[]>(await SendAsync(HttpMethod.Get, "/accounts?q=%20%20ada%20", token));
         Assert.Equal("Ada", Assert.Single(padded).Name);
 
         var phone = await ReadAsync<AccountListItem[]>(await SendAsync(HttpMethod.Get, "/accounts?q=555-0100", token));
         Assert.Empty(phone);
+
+        var byServiceStreet = await ReadAsync<AccountListItem[]>(
+            await SendAsync(HttpMethod.Get, "/accounts?q=11%20river", token));
+        Assert.Equal("NA-1", Assert.Single(byServiceStreet).AccountNumber);
+    }
+
+    [Fact]
+    public async Task ListAccounts_ShowsCurrentLocationTypeAndMeter()
+    {
+        var (tenantId, token) = await SignInAsync();
+        var seed = await SeedAsync(tenantId);
+        await SeedMetersAsync(tenantId, seed.FirstLocationId, seed.SecondLocationId);
+
+        var all = await ReadAsync<AccountListItem[]>(await SendAsync(HttpMethod.Get, "/accounts", token));
+        var ada = Assert.Single(all, row => row.AccountNumber == "NA-1");
+        var adaLocation = Assert.Single(ada.CurrentLocations);
+        Assert.Equal("LOC-2", adaLocation.LocationCode);
+        Assert.Equal("11 River", adaLocation.StreetAddress);
+        Assert.Equal("house", adaLocation.LocationType);
+        Assert.Equal("EX-10076", adaLocation.MeterSerial);
+
+        var bea = Assert.Single(all, row => row.AccountNumber == "NA-2");
+        var beaLocation = Assert.Single(bea.CurrentLocations);
+        Assert.Equal("LOC-1", beaLocation.LocationCode);
+        Assert.Equal("EX-10001", beaLocation.MeterSerial);
+    }
+
+    [Fact]
+    public async Task ListAccounts_FiltersByStatus()
+    {
+        var (tenantId, token) = await SignInAsync();
+        await SeedAsync(tenantId);
+        await SeedClosedAccountAsync(tenantId);
+
+        var active = await ReadAsync<AccountListItem[]>(
+            await SendAsync(HttpMethod.Get, "/accounts?status=Active", token));
+        Assert.Equal(["NA-1", "NA-2"], active.Select(row => row.AccountNumber).ToArray());
+
+        var closed = await ReadAsync<AccountListItem[]>(
+            await SendAsync(HttpMethod.Get, "/accounts?status=closed", token));
+        Assert.Equal("NA-9", Assert.Single(closed).AccountNumber);
+
+        var all = await ReadAsync<AccountListItem[]>(
+            await SendAsync(HttpMethod.Get, "/accounts?status=all", token));
+        Assert.Equal(3, all.Length);
+    }
+
+    [Fact]
+    public async Task CreateAccount_SavesAndRejectsBlankAndDuplicate()
+    {
+        var (tenantId, token) = await SignInAsync();
+        await SeedAsync(tenantId);
+
+        var blank = await SendAsync(HttpMethod.Post, "/accounts", token, SampleAccount(number: " ", name: " "));
+        Assert.Equal(HttpStatusCode.BadRequest, blank.StatusCode);
+        Assert.Equal("invalid_account", await ReadErrorAsync(blank));
+
+        var createdResponse = await SendAsync(
+            HttpMethod.Post,
+            "/accounts",
+            token,
+            SampleAccount(number: "NA-3", name: "Cal", status: null));
+        Assert.Equal(HttpStatusCode.Created, createdResponse.StatusCode);
+        var created = await createdResponse.Content.ReadFromJsonAsync<AccountDetailResponse>();
+        Assert.NotNull(created);
+        Assert.Equal("NA-3", created.AccountNumber);
+        Assert.Equal("Cal", created.Name);
+        Assert.Equal("Active", created.Status);
+        Assert.Empty(created.Locations);
+
+        var duplicate = await SendAsync(HttpMethod.Post, "/accounts", token, SampleAccount(number: "na-3", name: "Other"));
+        Assert.Equal(HttpStatusCode.Conflict, duplicate.StatusCode);
+        Assert.Equal("account_number_in_use", await ReadErrorAsync(duplicate));
+
+        var (_, board) = await SignInAsync(MemberRole.Board, tenantId, "Board");
+        var boardCreate = await SendAsync(HttpMethod.Post, "/accounts", board, SampleAccount(number: "NA-4", name: "Dee"));
+        Assert.Equal(HttpStatusCode.Forbidden, boardCreate.StatusCode);
+
+        var (_, other) = await SignInAsync();
+        var isolated = await ReadAsync<AccountListItem[]>(await SendAsync(HttpMethod.Get, "/accounts?q=na-3", other));
+        Assert.Empty(isolated);
     }
 
     [Fact]
@@ -120,9 +201,17 @@ public class DirectoryIntegrationTests : IClassFixture<WaterFlowApiFactory>
         Assert.Equal(2, account.Locations.Count);
         Assert.Equal("LOC-2", account.Locations[0].LocationCode);
         Assert.Null(account.Locations[0].EndDate);
+        Assert.Equal(5m, account.Locations[0].StartReading);
+        Assert.Null(account.Locations[0].PreviousAccount);
         Assert.Equal("LOC-1", account.Locations[1].LocationCode);
         Assert.Equal(new DateOnly(2026, 6, 1), account.Locations[1].EndDate);
         Assert.Equal("10 River", account.Locations[1].StreetAddress);
+        Assert.Equal(10m, account.Locations[1].StartReading);
+        Assert.Equal(40m, account.Locations[1].EndReading);
+        var next = account.Locations[1].NextAccount;
+        Assert.NotNull(next);
+        Assert.Equal("NA-2", next.AccountNumber);
+        Assert.Equal("Bea", next.Name);
     }
 
     [Fact]
@@ -232,15 +321,38 @@ public class DirectoryIntegrationTests : IClassFixture<WaterFlowApiFactory>
         Assert.Equal("Bea", first.CurrentAccount.Name);
         Assert.Null(first.CurrentAccount.EndDate);
         Assert.Equal(new DateOnly(2026, 6, 1), first.CurrentAccount.StartDate);
+        Assert.Equal(40m, first.CurrentAccount.StartReading);
         var past = Assert.Single(first.PastAccounts);
         Assert.Equal("NA-1", past.AccountNumber);
         Assert.Equal(new DateOnly(2026, 6, 1), past.EndDate);
+        Assert.Equal(10m, past.StartReading);
+        Assert.Equal(40m, past.EndReading);
+        Assert.Empty(first.MeterInstallations);
 
         var second = await ReadAsync<ServiceLocationDetailResponse>(
             await SendAsync(HttpMethod.Get, $"/service-locations/{seed.SecondLocationId}", token));
         Assert.NotNull(second.CurrentAccount);
         Assert.Equal("Ada", second.CurrentAccount.Name);
         Assert.Empty(second.PastAccounts);
+        Assert.Empty(second.MeterInstallations);
+    }
+
+    [Fact]
+    public async Task GetServiceLocation_ShowsMeterInstallationHistory()
+    {
+        var (tenantId, token) = await SignInAsync();
+        var seed = await SeedAsync(tenantId);
+        await SeedMetersAsync(tenantId, seed.FirstLocationId, seed.SecondLocationId);
+
+        var first = await ReadAsync<ServiceLocationDetailResponse>(
+            await SendAsync(HttpMethod.Get, $"/service-locations/{seed.FirstLocationId}", token));
+        Assert.Equal(2, first.MeterInstallations.Count);
+        Assert.Equal("EX-10001", first.MeterInstallations[0].SerialNo);
+        Assert.Null(first.MeterInstallations[0].EndAt);
+        Assert.Equal(0m, first.MeterInstallations[0].InstallReading);
+        Assert.Equal("EX-10002", first.MeterInstallations[1].SerialNo);
+        Assert.NotNull(first.MeterInstallations[1].EndAt);
+        Assert.Equal(100m, first.MeterInstallations[1].FinalReading);
     }
 
     [Fact]
@@ -311,6 +423,8 @@ public class DirectoryIntegrationTests : IClassFixture<WaterFlowApiFactory>
 
         var accountEdit = await SendAsync(HttpMethod.Put, $"/accounts/{seed.AdaId}", reader, SampleAccount(name: "Changed"));
         Assert.Equal(HttpStatusCode.Forbidden, accountEdit.StatusCode);
+        var accountCreate = await SendAsync(HttpMethod.Post, "/accounts", reader, SampleAccount(number: "NA-8", name: "Eve"));
+        Assert.Equal(HttpStatusCode.Forbidden, accountCreate.StatusCode);
         var locationEdit = await SendAsync(
             HttpMethod.Put,
             $"/service-locations/{seed.FirstLocationId}",
@@ -448,21 +562,25 @@ public class DirectoryIntegrationTests : IClassFixture<WaterFlowApiFactory>
                 AccountId = ada.Id,
                 ServiceLocationId = first.Id,
                 StartDate = new DateOnly(2026, 1, 1),
-                EndDate = new DateOnly(2026, 6, 1)
+                StartReading = 10,
+                EndDate = new DateOnly(2026, 6, 1),
+                EndReading = 40
             },
             new AccountService
             {
                 TenantId = tenantId,
                 AccountId = bea.Id,
                 ServiceLocationId = first.Id,
-                StartDate = new DateOnly(2026, 6, 1)
+                StartDate = new DateOnly(2026, 6, 1),
+                StartReading = 40
             },
             new AccountService
             {
                 TenantId = tenantId,
                 AccountId = ada.Id,
                 ServiceLocationId = second.Id,
-                StartDate = new DateOnly(2026, 2, 1)
+                StartDate = new DateOnly(2026, 2, 1),
+                StartReading = 5
             });
         await db.SaveChangesAsync();
         return new Seed(ada.Id, bea.Id, first.Id, second.Id);
@@ -514,6 +632,23 @@ public class DirectoryIntegrationTests : IClassFixture<WaterFlowApiFactory>
         await using var scope = _factory.Services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<WaterFlowDbContext>();
         db.Meters.Add(SampleMeter(tenantId, "EX-19001", "5/8 x 3/4 in", "in stock"));
+        await db.SaveChangesAsync();
+    }
+
+    private async Task SeedClosedAccountAsync(Guid tenantId)
+    {
+        await using var scope = _factory.Services.CreateAsyncScope();
+        var current = scope.ServiceProvider.GetRequiredService<CurrentTenant>();
+        var db = scope.ServiceProvider.GetRequiredService<WaterFlowDbContext>();
+        current.Id = tenantId;
+        db.Accounts.Add(new Account
+        {
+            TenantId = tenantId,
+            AccountNumber = "NA-9",
+            Name = "Former",
+            Status = "Closed",
+            ClosedDate = new DateOnly(2026, 6, 1)
+        });
         await db.SaveChangesAsync();
     }
 
