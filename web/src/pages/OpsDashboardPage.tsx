@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
+import { getBillingCycles, type BillingCycle } from '../api/billing.ts'
 import { formatAddress } from '../api/directory.ts'
 import { getDashboard, type DashboardSummary } from '../api/dashboard.ts'
 import { useAuth } from '../auth/auth-context.ts'
@@ -19,6 +20,7 @@ export function OpsDashboardPage() {
   const { session, profile } = useAuth()
   const token = session?.token ?? ''
   const [summary, setSummary] = useState<DashboardSummary | null>(null)
+  const [cycles, setCycles] = useState<BillingCycle[] | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [loading, setLoading] = useState(true)
 
@@ -28,16 +30,20 @@ export function OpsDashboardPage() {
     }
     let active = true
     setLoading(true)
+    const canSeeBilling = canOpenSection(profile?.role, 'billing')
     void (async () => {
       try {
         const next = await getDashboard(token)
+        const nextCycles = canSeeBilling ? await getBillingCycles(token) : null
         if (active) {
           setSummary(next)
+          setCycles(nextCycles)
           setError(null)
         }
       } catch {
         if (active) {
           setSummary(null)
+          setCycles(null)
           setError('The dashboard could not be loaded.')
         }
       } finally {
@@ -49,7 +55,7 @@ export function OpsDashboardPage() {
     return () => {
       active = false
     }
-  }, [token])
+  }, [token, profile?.role])
 
   const maxDay = Math.max(1, ...(summary?.days.map((day) => day.count) ?? [1]))
 
@@ -115,9 +121,26 @@ export function OpsDashboardPage() {
               ) : null}
             </div>
             {canOpenSection(profile?.role, 'billing') ? (
-              <p>
-                <Link to={opsPaths.billing}>Open billing</Link>
-              </p>
+              <div className="panel">
+                <div className="panel-head">
+                  <h2>Billing snapshot</h2>
+                  <Link to={opsPaths.billing}>Open billing</Link>
+                </div>
+                <ul className="attention-list">
+                  <li>
+                    <span>{cycles?.[0]?.name ?? 'Current cycle'}</span>
+                    <span>{cycles?.[0]?.status ?? 'Open'}</span>
+                  </li>
+                  <li>
+                    <span>Invoices paid last cycle</span>
+                    <span>None</span>
+                  </li>
+                  <li>
+                    <span>Past due over 30 days</span>
+                    <span>None</span>
+                  </li>
+                </ul>
+              </div>
             ) : null}
           </div>
           <div className="panel">

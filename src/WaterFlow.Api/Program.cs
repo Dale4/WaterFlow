@@ -55,6 +55,7 @@ app.MapMeterEndpoints();
 app.MapServiceChangeEndpoints();
 app.MapReadingEndpoints();
 app.MapDashboardEndpoints();
+app.MapBillingEndpoints();
 app.MapNetworkEndpoints();
 app.MapDocumentEndpoints();
 app.MapAuditEndpoints();
