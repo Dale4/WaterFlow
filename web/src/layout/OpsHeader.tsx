@@ -26,6 +26,9 @@ export function OpsHeader({ onMenu }: { onMenu: () => void }) {
         </div>
       </div>
       <div className="ops-header-end">
+        <Link to="/" className="ops-public-link">
+          Public site
+        </Link>
         <Link to={opsPaths.profile} style={{ color: '#fff' }}>
           {profile?.email || roleLabel(profile?.role)}
         </Link>

@@ -1104,6 +1104,16 @@ form.reading-entry.large .dial-input {
   opacity: 0.8;
 }
 
+.ops-public-link {
+  color: #fff;
+  text-decoration: none;
+}
+
+.ops-public-link:hover,
+.ops-public-link:focus-visible {
+  text-decoration: underline;
+}
+
 .ops-sign-out {
   background: transparent;
   border: 1px solid #fff;
