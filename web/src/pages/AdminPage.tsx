@@ -18,6 +18,7 @@ import {
   type TenantRow,
 } from '../api/admin.ts'
 import { useAuth } from '../auth/auth-context.ts'
+import { PasswordInput } from './PasswordInput.tsx'
 
 type Tab = 'platform' | 'tenants' | 'users'
 
@@ -375,16 +376,13 @@ function PlatformForm({
         Email
         <input type="email" value={nextEmail} required onChange={(event) => setNextEmail(event.target.value)} />
       </label>
-      <label>
-        Password
-        <input
-          type="password"
-          value={password}
-          required={requirePassword}
-          autoComplete="new-password"
-          onChange={(event) => setPassword(event.target.value)}
-        />
-      </label>
+      <PasswordInput
+        label="Password"
+        autoComplete="new-password"
+        value={password}
+        required={requirePassword}
+        onChange={setPassword}
+      />
       {requirePassword ? null : <p className="hint">Leave the password blank to keep the current one.</p>}
       {error ? (
         <p className="error" role="alert">
@@ -447,16 +445,13 @@ function TenantCreateForm({
           onChange={(event) => setOperatorUserName(event.target.value)}
         />
       </label>
-      <label>
-        Operator password
-        <input
-          type="password"
-          value={operatorPassword}
-          required
-          autoComplete="new-password"
-          onChange={(event) => setOperatorPassword(event.target.value)}
-        />
-      </label>
+      <PasswordInput
+        label="Operator password"
+        autoComplete="new-password"
+        value={operatorPassword}
+        required
+        onChange={setOperatorPassword}
+      />
       {error ? (
         <p className="error" role="alert">
           {error}
@@ -568,16 +563,13 @@ function UserCreateForm({
         Email
         <input type="email" value={email} required onChange={(event) => setEmail(event.target.value)} />
       </label>
-      <label>
-        Password
-        <input
-          type="password"
-          value={password}
-          required
-          autoComplete="new-password"
-          onChange={(event) => setPassword(event.target.value)}
-        />
-      </label>
+      <PasswordInput
+        label="Password"
+        autoComplete="new-password"
+        value={password}
+        required
+        onChange={setPassword}
+      />
       <RoleField role={role} onChange={setRole} />
       {error ? (
         <p className="error" role="alert">

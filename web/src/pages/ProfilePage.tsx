@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react'
 import { ApiError, apiFetch, readErrorCode } from '../api/client.ts'
 import { useAuth } from '../auth/auth-context.ts'
 import { roleLabel } from '../auth/roles.ts'
+import { PasswordInput } from './PasswordInput.tsx'
 
 function display(value: string | null | undefined) {
   return value && value.length > 0 ? value : '—'
@@ -70,28 +71,22 @@ export function ProfilePage() {
       </dl>
       <form className={profile?.tenantId ? 'record stack' : undefined} onSubmit={onSubmit}>
         <h2 className={profile?.tenantId ? 'wide' : undefined}>Change password</h2>
-        <label>
-          Current password
-          <input
-            type="password"
-            name="currentPassword"
-            autoComplete="current-password"
-            value={currentPassword}
-            required
-            onChange={(event) => setCurrentPassword(event.target.value)}
-          />
-        </label>
-        <label>
-          New password
-          <input
-            type="password"
-            name="newPassword"
-            autoComplete="new-password"
-            value={newPassword}
-            required
-            onChange={(event) => setNewPassword(event.target.value)}
-          />
-        </label>
+        <PasswordInput
+          label="Current password"
+          name="currentPassword"
+          autoComplete="current-password"
+          value={currentPassword}
+          required
+          onChange={setCurrentPassword}
+        />
+        <PasswordInput
+          label="New password"
+          name="newPassword"
+          autoComplete="new-password"
+          value={newPassword}
+          required
+          onChange={setNewPassword}
+        />
         {error ? (
           <p className="error wide" role="alert">
             {error}

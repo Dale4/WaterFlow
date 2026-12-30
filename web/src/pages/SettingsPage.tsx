@@ -12,6 +12,7 @@ import { useAuth } from '../auth/auth-context.ts'
 import { roleLabel } from '../auth/roles.ts'
 import { useTenant } from './useTenant.ts'
 import { OpsSectionHeader } from './OpsSectionHeader.tsx'
+import { PasswordInput } from './PasswordInput.tsx'
 import { ResultTable } from './ResultTable.tsx'
 
 const inviteErrors: Record<string, string> = {
@@ -149,28 +150,22 @@ export function SettingsPage() {
         <h1>Settings</h1>
         <p className="lede">Change the password for this sign-in.</p>
         <form onSubmit={onPlatformPassword}>
-          <label>
-            Current password
-            <input
-              type="password"
-              name="currentPassword"
-              autoComplete="current-password"
-              value={currentPassword}
-              required
-              onChange={(event) => setCurrentPassword(event.target.value)}
-            />
-          </label>
-          <label>
-            New password
-            <input
-              type="password"
-              name="newPassword"
-              autoComplete="new-password"
-              value={platformNewPassword}
-              required
-              onChange={(event) => setPlatformNewPassword(event.target.value)}
-            />
-          </label>
+          <PasswordInput
+            label="Current password"
+            name="currentPassword"
+            autoComplete="current-password"
+            value={currentPassword}
+            required
+            onChange={setCurrentPassword}
+          />
+          <PasswordInput
+            label="New password"
+            name="newPassword"
+            autoComplete="new-password"
+            value={platformNewPassword}
+            required
+            onChange={setPlatformNewPassword}
+          />
           {platformError ? (
             <p className="error" role="alert">
               {platformError}
@@ -213,15 +208,13 @@ export function SettingsPage() {
               onChange={(event) => setInviteEmail(event.target.value)}
             />
           </label>
-          <label>
-            Temporary password
-            <input
-              type="password"
-              value={invitePassword}
-              required
-              onChange={(event) => setInvitePassword(event.target.value)}
-            />
-          </label>
+          <PasswordInput
+            label="Temporary password"
+            autoComplete="new-password"
+            value={invitePassword}
+            required
+            onChange={setInvitePassword}
+          />
           <label>
             Role
             <select value={inviteRole} onChange={(event) => setInviteRole(event.target.value)}>
@@ -280,15 +273,13 @@ export function SettingsPage() {
       {passwordUser ? (
         <form className="record stack" onSubmit={onSetPassword}>
           <h2 className="wide">Set password for {passwordUser.email}</h2>
-          <label>
-            New password
-            <input
-              type="password"
-              value={newPassword}
-              required
-              onChange={(event) => setNewPassword(event.target.value)}
-            />
-          </label>
+          <PasswordInput
+            label="New password"
+            autoComplete="new-password"
+            value={newPassword}
+            required
+            onChange={setNewPassword}
+          />
           {passwordError ? (
             <p className="error wide" role="alert">
               {passwordError}
