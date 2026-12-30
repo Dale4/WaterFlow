@@ -62,6 +62,10 @@ public static class AuthServiceCollectionExtensions
             options.AddPolicy("AuditRead", policy => policy.RequireRole(
                 nameof(MemberRole.Operator),
                 nameof(MemberRole.Board)));
+            options.AddPolicy("BillingRead", policy => policy.RequireRole(
+                nameof(MemberRole.Operator),
+                nameof(MemberRole.Board),
+                nameof(MemberRole.BillingClerk)));
             options.AddPolicy("PlatformAdmin", policy =>
                 policy.RequireAuthenticatedUser().RequireClaim(AuthClaimTypes.PlatformRole, AuthClaimTypes.PlatformAdmin));
         });
