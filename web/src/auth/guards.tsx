@@ -89,10 +89,14 @@ export function RequireMeterWriter({ children }: { children: ReactNode }) {
 
 export function RequirePlatformAdmin({ children }: { children: ReactNode }) {
   const { status, profile } = useAuth()
+  const location = useLocation()
   if (status === 'restoring') {
     return <p className="lede">Checking session…</p>
   }
-  if (status !== 'signed-in' || profile?.platformRole !== 'PlatformAdmin') {
+  if (status !== 'signed-in') {
+    return <Navigate to="/login" replace state={{ from: location.pathname + location.search }} />
+  }
+  if (profile?.platformRole !== 'PlatformAdmin') {
     return <Navigate to="/" replace />
   }
   return children

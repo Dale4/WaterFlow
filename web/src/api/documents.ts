@@ -1,3 +1,4 @@
+import { markSessionExpired } from '../auth/session.ts'
 import { ApiError, apiFetch, apiUrl, readErrorCode } from './client.ts'
 
 export const documentCategories = [
@@ -109,6 +110,9 @@ export async function uploadDocument(
     body,
     cache: 'no-store',
   })
+  if (response.status === 401) {
+    markSessionExpired()
+  }
   if (!response.ok) {
     throw new ApiError(response.status, await readErrorCode(response))
   }

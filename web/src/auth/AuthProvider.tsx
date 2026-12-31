@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { ApiError, apiFetch, readErrorCode, type LoginResponse, type MeResponse } from '../api/client.ts'
 import { AuthContext, type MeResult } from './auth-context.ts'
-import { clearSession, loadSession, saveSession } from './session.ts'
+import { clearSession, loadSession, saveSession, sessionExpiredEvent } from './session.ts'
 
 async function fetchMe(token: string): Promise<MeResult> {
   let response: Response
@@ -57,6 +57,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => {
       active = false
     }
+  }, [])
+
+  useEffect(() => {
+    function onExpired() {
+      setSession(null)
+      setProfile(null)
+      setRestoreError(null)
+      setStatus('anonymous')
+    }
+
+    window.addEventListener(sessionExpiredEvent, onExpired)
+    return () => window.removeEventListener(sessionExpiredEvent, onExpired)
   }, [])
 
   async function login(email: string, password: string) {

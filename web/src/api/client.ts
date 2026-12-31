@@ -1,3 +1,5 @@
+import { markSessionExpired } from '../auth/session.ts'
+
 const apiBaseUrl = (import.meta.env.VITE_API_BASE_URL || '/api').replace(/\/$/, '')
 
 export function apiUrl(path: string) {
@@ -53,7 +55,14 @@ export function apiFetch(path: string, options: RequestOptions = {}): Promise<Re
     headers,
     body: options.body === undefined ? undefined : JSON.stringify(options.body),
     cache: 'no-store',
-  })
+  }).then((response) => noteUnauthorized(response, options.token))
+}
+
+function noteUnauthorized(response: Response, token: string | null | undefined) {
+  if (response.status === 401 && token) {
+    markSessionExpired()
+  }
+  return response
 }
 
 export function apiUpload(path: string, file: File, token: string | null | undefined) {
@@ -69,7 +78,7 @@ export function apiUpload(path: string, file: File, token: string | null | undef
     headers,
     body,
     cache: 'no-store',
-  })
+  }).then((response) => noteUnauthorized(response, token))
 }
 
 export async function readErrorCode(response: Response): Promise<string> {

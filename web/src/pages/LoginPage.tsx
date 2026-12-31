@@ -3,6 +3,7 @@ import { Link, Navigate, useLocation, useNavigate } from 'react-router'
 import { ApiError, apiFetch } from '../api/client.ts'
 import { useAuth } from '../auth/auth-context.ts'
 import { canAccessConsole } from '../auth/roles.ts'
+import { clearSessionNotice, peekSessionNotice } from '../auth/session.ts'
 import { readHost } from '../host.ts'
 import { opsHome } from '../ops/paths.ts'
 import { PasswordInput } from './PasswordInput.tsx'
@@ -20,7 +21,7 @@ export function LoginPage({ staff = false }: { staff?: boolean }) {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [tenantName, setTenantName] = useState<string | null>(null)
-  const [error, setError] = useState<string | null>(null)
+  const [error, setError] = useState<string | null>(() => peekSessionNotice())
   const [pending, setPending] = useState(false)
   const from = (location.state as { from?: string } | null)?.from
 
@@ -54,6 +55,7 @@ export function LoginPage({ staff = false }: { staff?: boolean }) {
     event.preventDefault()
     setPending(true)
     setError(null)
+    clearSessionNotice()
     try {
       await login(email.trim(), password)
     } catch (caught) {
@@ -71,6 +73,7 @@ export function LoginPage({ staff = false }: { staff?: boolean }) {
     if (status !== 'signed-in') {
       return
     }
+    clearSessionNotice()
     if (host.kind === 'platform') {
       navigate(from && from !== '/login' ? from : '/', { replace: true })
       return
