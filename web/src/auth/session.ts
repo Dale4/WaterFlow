@@ -1,6 +1,10 @@
 import type { LoginResponse } from '../api/client.ts'
 
 const storageKey = 'waterflow.session'
+const noticeKey = 'waterflow.sessionNotice'
+
+export const sessionExpiredEvent = 'waterflow-session-expired'
+export const sessionExpiredMessage = 'Your session expired. Sign in again.'
 
 export function loadSession(): LoginResponse | null {
   const raw = sessionStorage.getItem(storageKey)
@@ -31,4 +35,18 @@ export function saveSession(session: LoginResponse) {
 
 export function clearSession() {
   sessionStorage.removeItem(storageKey)
+}
+
+export function markSessionExpired() {
+  clearSession()
+  sessionStorage.setItem(noticeKey, sessionExpiredMessage)
+  window.dispatchEvent(new Event(sessionExpiredEvent))
+}
+
+export function peekSessionNotice() {
+  return sessionStorage.getItem(noticeKey)
+}
+
+export function clearSessionNotice() {
+  sessionStorage.removeItem(noticeKey)
 }
